@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monitoring Produksi BBE - Bebunga Estate</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+:root{
+  --hijau:#1B5E20; --hijau2:#2E8B3F; --hijau-muda:#E8F5E9; --kuning:#F2B705;
+  --merah:#D32F2F; --biru:#1565C0; --abu:#667766; --bg:#F4F8F2; --kartu:#FFFFFF;
+  --teks:#1b2a1b; --garis:#D7E4D2;
+}
+*{box-sizing:border-box;}
+body{margin:0;font-family:"Segoe UI",Arial,sans-serif;background:var(--bg);color:var(--teks);}
+.shell{display:flex;min-height:100vh;}
+nav.side{width:230px;background:var(--hijau);color:#fff;flex-shrink:0;padding:18px 0;}
+nav.side .brand{padding:0 20px 18px;border-bottom:1px solid rgba(255,255,255,.15);margin-bottom:10px;}
+nav.side .brand b{font-size:17px;display:block;}
+nav.side .brand span{font-size:11px;opacity:.8;}
+nav.side a{display:flex;align-items:center;gap:10px;padding:11px 20px;color:#dff0dc;text-decoration:none;font-size:14px;cursor:pointer;border-left:3px solid transparent;}
+nav.side a:hover{background:rgba(255,255,255,.08);}
+nav.side a.active{background:rgba(255,255,255,.14);border-left-color:var(--kuning);color:#fff;font-weight:600;}
+nav.side a .ic{width:18px;text-align:center;}
+main{flex:1;min-width:0;}
+header.top{background:#fff;border-bottom:1px solid var(--garis);padding:12px 22px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:5;}
+header.top h1{font-size:18px;margin:0;}
+.status{font-size:12.5px;color:var(--abu);}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap;}
+button.btn{border:1px solid var(--hijau);background:#fff;color:var(--hijau);padding:7px 13px;border-radius:7px;font-size:13px;cursor:pointer;font-weight:600;}
+button.btn:hover{background:var(--hijau-muda);}
+button.btn.solid{background:var(--hijau);color:#fff;}
+button.btn.solid:hover{background:var(--hijau2);}
+button.btn:disabled{opacity:.45;cursor:not-allowed;}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:5px;}
+.dot.on{background:#2e9b3a;} .dot.off{background:#bbb;}
+.page{display:none;padding:20px;}
+.page.active{display:block;}
+.grid{display:grid;gap:14px;}
+.grid.kpi{grid-template-columns:repeat(auto-fit,minmax(200px,1fr));}
+.card{background:var(--kartu);border:1px solid var(--garis);border-radius:12px;padding:14px 16px;}
+.card h3{margin:0 0 10px;font-size:13.5px;color:var(--hijau);display:flex;align-items:center;gap:7px;}
+.kpi .label{font-size:11.5px;color:var(--abu);font-weight:600;text-transform:uppercase;letter-spacing:.3px;}
+.kpi .val{font-size:24px;font-weight:700;margin:5px 0 2px;}
+.kpi .sub{font-size:12px;color:var(--abu);}
+.badge{display:inline-block;padding:2px 9px;border-radius:12px;font-size:11.5px;font-weight:700;}
+.badge.ok{background:#E8F5E9;color:#1B5E20;}
+.badge.warn{background:#FFF3CD;color:#8a6d00;}
+.badge.bad{background:#FBE4E4;color:#B3261E;}
+.badge.na{background:#eee;color:#777;}
+table{width:100%;border-collapse:collapse;font-size:12.6px;}
+th,td{padding:6px 8px;border-bottom:1px solid var(--garis);text-align:right;white-space:nowrap;}
+th{background:var(--hijau-muda);color:#143d17;position:sticky;top:0;}
+td:first-child,th:first-child{text-align:left;position:sticky;left:0;background:inherit;}
+tr:nth-child(even) td{background:#fafdf8;}
+tr.total td{background:#FFF7D6!important;font-weight:700;}
+.tablewrap{overflow:auto;max-height:420px;border:1px solid var(--garis);border-radius:10px;}
+.toolbar{display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap;}
+select,input[type=text]{padding:6px 9px;border:1px solid var(--garis);border-radius:7px;font-size:13px;}
+.chartbox{position:relative;height:280px;}
+.empty{text-align:center;color:var(--abu);padding:60px 20px;}
+.empty b{display:block;font-size:16px;color:var(--teks);margin-bottom:8px;}
+.note{background:#FFF8E1;border:1px solid #F2DF9A;border-radius:9px;padding:10px 13px;font-size:12.5px;color:#6b5600;margin-bottom:14px;}
+.note.red{background:#FDECEA;border-color:#F3C1BD;color:#8a241f;}
+footer.src{font-size:11px;color:var(--abu);padding:14px 22px;}
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:50;}
+.modal-bg.show{display:flex;}
+.modal{background:#fff;border-radius:12px;padding:20px 22px;width:min(380px,90vw);}
+.modal h4{margin:0 0 10px;}
+.modal input{width:100%;padding:8px;border:1px solid var(--garis);border-radius:7px;margin-bottom:10px;}
+.modal .row{display:flex;gap:8px;justify-content:flex-end;}
+@media print{
+  nav.side,header.top .btnrow,.note{display:none!important;}
+  .page{display:block!important;padding:0;}
+  body{background:#fff;}
+}
+.grid2a{grid-template-columns:1.3fr 1fr;align-items:start;}
+.grid2b{grid-template-columns:1fr 1fr;align-items:start;margin-bottom:14px;}
+@media (max-width:760px){
+  .shell{flex-direction:column;}
+  .grid2a,.grid2b{grid-template-columns:1fr!important;}
+  nav.side{width:100%;display:flex;overflow-x:auto;padding:10px;}
+  nav.side .brand{display:none;}
+  nav.side a{border-left:none;border-bottom:3px solid transparent;flex-shrink:0;}
+  nav.side a.active{border-bottom-color:var(--kuning);}
+}
+</style>
+</head>
+<body>
+<div class="shell">
+  <nav class="side">
+    <div class="brand"><b>MONITORING BBE</b><span>Bebunga Estate - Produksi</span></div>
+    <a data-page="dashboard" class="active"><span class="ic">&#9679;</span> Dashboard</a>
+    <a data-page="divisi"><span class="ic">&#9636;</span> Produksi per Divisi</a>
+    <a data-page="kkpa"><span class="ic">&#9673;</span> KKPA</a>
+    <a data-page="tren"><span class="ic">&#9776;</span> Tren Harian</a>
+    <a data-page="sumber"><span class="ic">&#9881;</span> Data &amp; Sumber</a>
+  </nav>
+  <main>
+    <header class="top">
+      <div>
+        <h1>Monitoring Produksi BBE</h1>
+        <div class="status" id="statusline"><span class="dot off"></span>Belum ada data - unggah file Excel untuk mulai</div>
+      </div>
+      <div class="btnrow">
+        <button class="btn" id="btnLock">&#128274; Admin</button>
+        <button class="btn solid" id="btnUpload" disabled title="Masuk sebagai Admin dahulu">&#8593; Update Excel</button>
+        <button class="btn" id="btnCsv" disabled>&#8595; Unduh CSV</button>
+        <button class="btn" id="btnPrint" disabled>&#128438; Cetak / PDF</button>
+      </div>
+      <input type="file" id="fileInput" accept=".xlsx" style="display:none">
+    </header>
+
+    <section class="page active" id="page-dashboard">
+      <div id="emptyDash" class="empty"><b>Belum ada data</b>Klik &ldquo;Admin&rdquo; lalu &ldquo;Update Excel&rdquo; untuk mengunggah file Daily Report Produksi BBE (.xlsx).</div>
+      <div id="dashBody" style="display:none">
+        <div class="grid kpi" style="margin-bottom:16px" id="kpiCards"></div>
+        <div class="grid grid2a">
+          <div class="card"><h3>Produksi per Divisi - Capaian YTD (%)</h3><div class="chartbox"><canvas id="chartAch"></canvas></div></div>
+          <div class="card"><h3>Ranking Pencapaian YTD</h3><div id="rankBox"></div></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="page" id="page-divisi">
+      <div id="emptyDivisi" class="empty"><b>Belum ada data</b>Unggah file Excel terlebih dulu.</div>
+      <div id="divisiBody" style="display:none">
+        <div class="toolbar">
+          <label>Periode:</label>
+          <select id="selPeriode"><option value="td">To Date (hari ini)</option><option value="mtd" selected>Month to Date</option><option value="ytd">Year to Date</option></select>
+          <label>Tabel:</label>
+          <select id="selTabel"><option value="prod">Crop Performance (MT)</option><option value="yph">YPH (MT/Ha)</option></select>
+        </div>
+        <div class="card" style="margin-bottom:14px"><h3 id="chartDivJudul">Grafik</h3><div class="chartbox"><canvas id="chartDiv"></canvas></div></div>
+        <div class="card"><h3>Tabel</h3><div class="tablewrap"><table id="tblDivisi"></table></div></div>
+      </div>
+    </section>
+
+    <section class="page" id="page-kkpa">
+      <div id="emptyKkpa" class="empty"><b>Belum ada data</b>Unggah file Excel terlebih dulu.</div>
+      <div id="kkpaBody" style="display:none">
+        <div class="grid grid2b">
+          <div class="card"><h3>Crop Performance KKPA (MT)</h3><div class="chartbox"><canvas id="chartKkpa1"></canvas></div></div>
+          <div class="card"><h3>YPH KKPA (MT/Ha)</h3><div class="chartbox"><canvas id="chartKkpa2"></canvas></div></div>
+        </div>
+        <div class="card"><h3>Tabel KKPA</h3><div class="tablewrap"><table id="tblKkpa"></table></div></div>
+      </div>
+    </section>
+
+    <section class="page" id="page-tren">
+      <div id="emptyTren" class="empty"><b>Belum ada data</b>Unggah file Excel terlebih dulu.</div>
+      <div id="trenBody" style="display:none">
+        <div class="note">Tren dihitung dari sheet <b>Rekap OU</b> dan <b>KKPA</b> (realisasi harian) dibandingkan budget harian pada <b>Hari Kerja &amp; BGT</b>. Menampilkan maksimum 30 hari terakhir sampai tanggal laporan.</div>
+        <div class="card"><h3>Realisasi Harian vs Budget - Inti + KKPA (Ton)</h3><div class="chartbox" style="height:340px"><canvas id="chartTren"></canvas></div></div>
+      </div>
+    </section>
+
+    <section class="page" id="page-sumber">
+      <div class="card" style="margin-bottom:14px">
+        <h3>Status sumber data</h3>
+        <div id="sumberInfo" style="font-size:13px;line-height:1.8">Belum ada file yang diunggah.</div>
+      </div>
+      <div class="note">
+        <b>Keterbatasan versi ini</b><br>
+        - Ini contoh/demo yang berjalan sepenuhnya di browser Anda. File Excel tidak dikirim ke server mana pun.<br>
+        - Mode &ldquo;Admin&rdquo; di atas hanya kunci tampilan untuk demo, <b>bukan keamanan sesungguhnya</b> (kata sandinya bisa dilihat siapa saja yang membuka kode halaman ini). Untuk pemakaian sungguhan perlu pemeriksaan di server.
+        <br>- Data tersimpan hanya di peramban (browser) ini saja. Jika dibuka di perangkat/peramban lain, data harus diunggah ulang.<br>
+        - Tidak ada data blok/field (kode, luas, tahun tanam per blok) pada file sumber, sehingga halaman &ldquo;Per Blok&rdquo; belum bisa dibuat. Granularitas yang tersedia adalah per Divisi.
+      </div>
+    </section>
+
+    <footer class="src">Sumber: Daily Report Produksi BBE (REPORT DIV, REPORT KKPA, Rekap OU, KKPA, Hari Kerja &amp; BGT, Master) &middot; Dibuat untuk Area Pamukan I</footer>
+  </main>
+</div>
+
+<div class="modal-bg" id="modalLock">
+  <div class="modal">
+    <h4>Masuk sebagai Admin</h4>
+    <p style="font-size:12.5px;color:#667766;margin-top:-4px">Kata sandi demo. Ganti ADMIN_PASS di kode sebelum dipakai sungguhan.</p>
+    <input type="password" id="pwInput" placeholder="Kata sandi">
+    <div class="row"><button class="btn" id="pwCancel">Batal</button><button class="btn solid" id="pwOk">Masuk</button></div>
+  </div>
+</div>
+
+<script>
+const ADMIN_PASS = "bbe2026"; // demo saja -- lihat catatan di halaman "Data & Sumber"
+let WB = null, DATA = null, isAdmin = false;
+let currentCsv = [];
+
+const BLN_ID = ["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
+const BLN_S = ["Jan","Feb","Mar","Apr","Mei","Jun","Jul","Agu","Sep","Okt","Nov","Des"];
+const fmt0 = n => (n==null||isNaN(n)) ? "-" : Math.round(n).toLocaleString("id-ID");
+const fmt2 = n => (n==null||isNaN(n)||Math.abs(n)<0.005) ? "-" : n.toLocaleString("id-ID",{minimumFractionDigits:2,maximumFractionDigits:2});
+const pct1 = n => (n==null||isNaN(n)||Math.abs(n)<0.0005) ? "-" : (n*100).toLocaleString("id-ID",{minimumFractionDigits:1,maximumFractionDigits:1})+"%";
+const fmt0d = n => (n==null||isNaN(n)||Math.abs(n)<0.5) ? "-" : Math.round(n).toLocaleString("id-ID");
+function excelDate(v){
+  if(v instanceof Date) return v;
+  if(typeof v === "number") return new Date(Math.round((v-25569)*86400*1000));
+  return null;
+}
+function sameDate(a,b){ return a&&b&&a.getFullYear()==b.getFullYear()&&a.getMonth()==b.getMonth()&&a.getDate()==b.getDate(); }
+
+// ---------- navigasi ----------
+document.querySelectorAll("nav.side a").forEach(a=>{
+  a.addEventListener("click", ()=>{
+    document.querySelectorAll("nav.side a").forEach(x=>x.classList.remove("active"));
+    document.querySelectorAll(".page").forEach(x=>x.classList.remove("active"));
+    a.classList.add("active");
+    document.getElementById("page-"+a.dataset.page).classList.add("active");
+    renderActivePage();
+  });
+});
+
+// ---------- admin lock (demo) ----------
+const modal = document.getElementById("modalLock");
+document.getElementById("btnLock").onclick = ()=>{
+  if(isAdmin){ isAdmin=false; updateLockUI(); return; }
+  document.getElementById("pwInput").value=""; modal.classList.add("show");
+};
+document.getElementById("pwCancel").onclick = ()=> modal.classList.remove("show");
+document.getElementById("pwOk").onclick = ()=>{
+  if(document.getElementById("pwInput").value === ADMIN_PASS){ isAdmin=true; modal.classList.remove("show"); updateLockUI(); }
+  else alert("Kata sandi salah.");
+};
+function updateLockUI(){
+  document.getElementById("btnLock").textContent = isAdmin ? "\uD83D\uDD13 Admin (keluar)" : "\uD83D\uDD12 Admin";
+  document.getElementById("btnUpload").disabled = !isAdmin;
+  document.getElementById("btnUpload").title = isAdmin ? "" : "Masuk sebagai Admin dahulu";
+}
+
+// ---------- upload ----------
+document.getElementById("btnUpload").onclick = ()=> document.getElementById("fileInput").click();
+document.getElementById("fileInput").addEventListener("change", e=>{
+  const f = e.target.files[0]; if(!f) return;
+  const reader = new FileReader();
+  reader.onload = ev=>{
+    try{
+      WB = XLSX.read(ev.target.result, {type:"array", cellDates:true});
+      localStorage.setItem("bbe_wb_name", f.name);
+      localStorage.setItem("bbe_wb_time", new Date().toISOString());
+      try{ localStorage.setItem("bbe_wb_b64", arrayBufferToBase64(ev.target.result)); }
+      catch(err){ console.warn("Gagal menyimpan ke localStorage (file mungkin terlalu besar):", err); }
+      parseWorkbook();
+      renderAll();
+    }catch(err){ alert("Gagal membaca file: "+err.message); }
+  };
+  reader.readAsArrayBuffer(f);
+});
+function arrayBufferToBase64(buf){
+  let binary=""; const bytes=new Uint8Array(buf); const chunk=0x8000;
+  for(let i=0;i<bytes.length;i+=chunk) binary += String.fromCharCode.apply(null, bytes.subarray(i,i+chunk));
+  return btoa(binary);
+}
+function base64ToArrayBuffer(b64){
+  const binary = atob(b64); const bytes = new Uint8Array(binary.length);
+  for(let i=0;i<binary.length;i++) bytes[i]=binary.charCodeAt(i);
+  return bytes.buffer;
+}
+window.addEventListener("load", ()=>{
+  const b64 = localStorage.getItem("bbe_wb_b64");
+  if(b64){
+    try{
+      WB = XLSX.read(base64ToArrayBuffer(b64), {type:"array", cellDates:true});
+      parseWorkbook(); renderAll();
+    }catch(err){ console.warn("Gagal memuat data tersimpan:", err); }
+  }
+});
+
+// ---------- parser ----------
+function cellsOf(wsName){ const ws = WB.Sheets[wsName]; return ws ? ws : null; }
+function val(ws, r, c){
+  const addr = XLSX.utils.encode_cell({r:r-1,c:c-1});
+  const cell = ws[addr]; return cell ? cell.v : null;
+}
+function findTitleRows(ws, maxRow, needle){
+  const rows=[];
+  for(let r=1;r<=maxRow;r++){
+    for(let c=1;c<=6;c++){ const v=val(ws,r,c); if(typeof v==="string" && v.toUpperCase().includes(needle)){ rows.push(r); break; } }
+  }
+  return rows;
+}
+function parseReportTable(ws, maxRow){
+  // cari baris header: kolom2 in {'Divisi','Estate'} dan kolom3=='Actual'
+  const headers=[];
+  for(let r=1;r<=maxRow;r++){
+    const b=(val(ws,r,2)||"").toString().trim(), c=(val(ws,r,3)||"").toString().trim();
+    if((b==="Divisi"||b==="Estate") && c==="Actual") headers.push(r);
+  }
+  return headers.map(hr=>{
+    const rows=[]; let r=hr+1;
+    while(true){
+      const nama=(val(ws,r,2)||"").toString().trim();
+      if(!nama) break;
+      const vals=[]; for(let k=0;k<17;k++) vals.push(val(ws,r,3+k));
+      rows.push({nama, vals});
+      if(nama.toUpperCase()==="TOTAL") break;
+      r++;
+      if(r-hr>40) break;
+    }
+    return {headerRow:hr, rows};
+  });
+}
+function sheetDateIndex(ws, dateCol, maxRow){
+  const idx={};
+  for(let r=1;r<=maxRow;r++){ const d=excelDate(val(ws,r,dateCol)); if(d) idx[d.toDateString()] = r; }
+  return idx;
+}
+function parseWorkbook(){
+  DATA = {tgl:null, divisi:[], kkpa:[], tren:[], hke:{sisa:null}, sheets:WB.SheetNames.slice(), warnings:[]};
+  // ---- tanggal laporan ----
+  const divWs = cellsOf("REPORT DIV");
+  if(!divWs){ DATA.warnings.push("Sheet 'REPORT DIV' tidak ditemukan."); }
+  let tgl=null;
+  if(divWs){ for(let r=1;r<=10;r++){ const d=excelDate(val(divWs,r,2)); if(d){ tgl=d; break; } } }
+  DATA.tgl = tgl;
+  // ---- tabel REPORT DIV (Crop Performance + YPH) ----
+  if(divWs){
+    const tabs = parseReportTable(divWs, 60);
+    if(tabs[0]) DATA.divisi.push({judul:"CROP PERFORMANCE BY DIVISI (MT)", ...tabs[0]});
+    if(tabs[1]) DATA.divisi.push({judul:"YPH PERFORMANCE BY DIVISI (MT/Ha)", ...tabs[1]});
+  }
+  // ---- tabel REPORT KKPA ----
+  const kkpaWs = cellsOf("REPORT KKPA");
+  if(!kkpaWs){ DATA.warnings.push("Sheet 'REPORT KKPA' tidak ditemukan."); }
+  if(kkpaWs){
+    const tabs = parseReportTable(kkpaWs, 45);
+    if(tabs[0]) DATA.kkpa.push({judul:"CROP PERFORMANCE BY ESTATE KKPA (MT)", ...tabs[0]});
+    if(tabs[1]) DATA.kkpa.push({judul:"YPH PERFORMANCE BY ESTATE KKPA (MT/Ha)", ...tabs[1]});
+  }
+  // ---- tren harian ----
+  const rekapWs = cellsOf("Rekap OU"), kkpaRawWs = cellsOf("KKPA"), hkWs = cellsOf("Hari Kerja & BGT");
+  if(tgl && rekapWs && hkWs){
+    const awal = new Date(tgl); awal.setDate(awal.getDate()-29);
+    const actInti={}, actKkpa={}, bgtInti={}, bgtKkpa={};
+    const maxR1 = rekapWs["!ref"] ? XLSX.utils.decode_range(rekapWs["!ref"]).e.r+1 : 400;
+    for(let r=2;r<=maxR1;r++){
+      const d=excelDate(val(rekapWs,r,2)); if(!d||d<awal||d>tgl) continue;
+      const crop = val(rekapWs,r,12); if(typeof crop==="number") actInti[d.toDateString()] = (actInti[d.toDateString()]||0) + crop/1000;
+    }
+    if(kkpaRawWs){
+      const maxR2 = XLSX.utils.decode_range(kkpaRawWs["!ref"]).e.r+1;
+      for(let r=2;r<=maxR2;r++){
+        const d=excelDate(val(kkpaRawWs,r,2)); if(!d||d<awal||d>tgl) continue;
+        const crop = val(kkpaRawWs,r,12); if(typeof crop==="number") actKkpa[d.toDateString()] = (actKkpa[d.toDateString()]||0) + crop/1000;
+      }
+    }
+    const maxR3 = XLSX.utils.decode_range(hkWs["!ref"]).e.r+1;
+    for(let r=10;r<=maxR3;r++){
+      const d=excelDate(val(hkWs,r,3)); if(!d||d<awal||d>tgl) continue;
+      const bEst = val(hkWs,r,45); if(typeof bEst==="number") bgtInti[d.toDateString()] = bEst;
+      const bL = val(hkWs,r,59), bP = val(hkWs,r,61);
+      let bk = 0; if(typeof bL==="number") bk+=bL; if(typeof bP==="number") bk+=bP;
+      bgtKkpa[d.toDateString()] = bk;
+    }
+    for(let i=0;i<30;i++){
+      const d = new Date(awal); d.setDate(d.getDate()+i); if(d>tgl) break;
+      const key=d.toDateString();
+      const a = (actInti[key]||0)+(actKkpa[key]||0), b=(bgtInti[key]||0)+(bgtKkpa[key]||0);
+      if(a>0.0001 || b>0.0001) DATA.tren.push({tgl:new Date(d), actual:a, budget:b});
+    }
+  } else {
+    DATA.warnings.push("Tren harian tidak bisa dihitung (sheet 'Rekap OU' atau 'Hari Kerja & BGT' tidak lengkap).");
+  }
+  // ---- sisa HKE s/d akhir tahun ----
+  if(tgl && hkWs){
+    let sisa=0; const maxR3 = XLSX.utils.decode_range(hkWs["!ref"]).e.r+1;
+    for(let r=10;r<=maxR3;r++){
+      const d=excelDate(val(hkWs,r,3)); if(!d) continue;
+      if(d.getFullYear()===tgl.getFullYear() && d>tgl){ const hk = val(hkWs,r,6); if(hk===1||hk==="1") sisa++; }
+    }
+    DATA.hke.sisa = sisa;
+  }
+}
+
+// ---------- render umum ----------
+function renderAll(){
+  const ok = !!DATA && !!DATA.tgl;
+  document.getElementById("statusline").innerHTML = ok
+    ? `<span class="dot on"></span>Data s.d. <b>${DATA.tgl.getDate()} ${BLN_ID[DATA.tgl.getMonth()]} ${DATA.tgl.getFullYear()}</b> &middot; Sisa HKE tahun ini: <b>${DATA.hke.sisa ?? "-"}</b>`
+    : `<span class="dot off"></span>Belum ada data - unggah file Excel untuk mulai`;
+  document.getElementById("btnCsv").disabled = !ok;
+  document.getElementById("btnPrint").disabled = !ok;
+  ["Dash","Divisi","Kkpa","Tren"].forEach(k=>{
+    document.getElementById("empty"+k).style.display = ok ? "none" : "block";
+    document.getElementById(k[0].toLowerCase()+k.slice(1)+"Body").style.display = ok ? "block" : "none";
+  });
+  renderSumber();
+  if(ok) renderActivePage();
+}
+function renderActivePage(){
+  if(!DATA || !DATA.tgl) return;
+  const active = document.querySelector("nav.side a.active").dataset.page;
+  if(active==="dashboard") renderDashboard();
+  if(active==="divisi") renderDivisi();
+  if(active==="kkpa") renderKkpa();
+  if(active==="tren") renderTren();
+}
+
+let chartAch=null, chartDiv=null, chartKkpa1=null, chartKkpa2=null, chartTren=null;
+
+function statusGap(pct){
+  if(pct==null) return {t:"Data N/A", c:"na"};
+  if(pct>=1) return {t:"Mencapai", c:"ok"};
+  if(pct>=0.9) return {t:"Mendekati", c:"warn"};
+  return {t:"Di bawah", c:"bad"};
+}
+
+function renderDashboard(){
+  const t1 = DATA.divisi[0]; if(!t1) return;
+  const tot = t1.rows.find(r=>r.nama.toUpperCase()==="TOTAL");
+  const est = t1.rows.filter(r=>r.nama.toUpperCase()!=="TOTAL");
+  const v = tot.vals;
+  const cards = [
+    {label:"Produksi Hari Ini", val: fmt0(v[0])+" MT", sub:"Budget "+fmt0(v[1])+" MT &middot; "+pct1(v[0]&&v[1]?v[0]/v[1]:null)},
+    {label:"MTD (Bulan Berjalan)", val: fmt0(v[5])+" MT", sub:"Budget "+fmt0(v[6])+" MT &middot; "+pct1(v[5]&&v[6]?v[5]/v[6]:null)},
+    {label:"YTD (Tahun Berjalan)", val: fmt0(v[10])+" MT", sub:"Budget "+fmt0(v[11])+" MT &middot; Capaian FY "+pct1(v[16])},
+    {label:"Sisa Program FY", val: fmt0(Math.max((v[15]||0)-(v[10]||0),0))+" MT", sub:"Target harian: "+fmt0(DATA.hke.sisa? Math.max((v[15]||0)-(v[10]||0),0)/DATA.hke.sisa : null)+" MT/hari"},
+  ];
+  document.getElementById("kpiCards").innerHTML = cards.map(c=>`
+    <div class="card kpi"><div class="label">${c.label}</div><div class="val">${c.val}</div><div class="sub">${c.sub}</div></div>`).join("");
+  // chart capaian YTD per divisi
+  const labels = est.map(r=>r.nama).concat(["Total"]);
+  const ach = est.map(r=>r.vals[16]*100).concat([v[16]*100]);
+  const colors = ach.map((a,i)=> i===ach.length-1 ? "#F2A900" : (a>=92?"#1F6B3C": a>=85?"#8CC63F":"#D9534F"));
+  if(chartAch) chartAch.destroy();
+  chartAch = new Chart(document.getElementById("chartAch"), {type:"bar",
+    data:{labels, datasets:[{label:"Capaian YTD (%)", data:ach, backgroundColor:colors, borderRadius:4}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>c.raw.toFixed(1)+"%"}}},
+      scales:{y:{beginAtZero:true,suggestedMax:Math.max(100,...ach)*1.1,ticks:{callback:v=>v+"%"}}}}});
+  // ranking
+  const rank = est.map(r=>({nama:r.nama, ach:r.vals[16]})).sort((a,b)=>b.ach-a.ach);
+  document.getElementById("rankBox").innerHTML = `<table><thead><tr><th>#</th><th style="text-align:left">Divisi</th><th>Capaian YTD</th></tr></thead><tbody>`+
+    rank.map((r,i)=>`<tr><td>${i+1}</td><td style="text-align:left">${r.nama}</td><td>${pct1(r.ach)}</td></tr>`).join("")+`</tbody></table>`;
+}
+
+function tableHtml(tab, periode){
+  const off = periode==="td"?0:(periode==="mtd"?5:10);
+  const subs = ["Actual","Budget","Forecast","Act vs Bgt","Act vs Fc"];
+  let head = `<tr><th>Divisi</th>`+subs.map(s=>`<th>${s}</th>`).join("");
+  if(periode==="ytd") head += `<th>FY Budget</th><th>Ach (%)</th>`;
+  head += `</tr>`;
+  let body = tab.rows.map(r=>{
+    const isTot = r.nama.toUpperCase()==="TOTAL";
+    const v = r.vals;
+    let cells = `<td>${r.nama}</td>`;
+    for(let k=0;k<3;k++) cells += `<td>${fmt2(v[off+k])}</td>`;
+    cells += `<td>${pct1(v[off+3])}</td><td>${pct1(v[off+4])}</td>`;
+    if(periode==="ytd") cells += `<td>${fmt2(v[15])}</td><td>${pct1(v[16])}</td>`;
+    return `<tr class="${isTot?'total':''}">${cells}</tr>`;
+  }).join("");
+  currentCsv = [["Divisi",...subs,...(periode==="ytd"?["FY Budget","Ach (%)"]:[])]].concat(
+    tab.rows.map(r=>{
+      const v=r.vals; const row=[r.nama, v[off],v[off+1],v[off+2],v[off+3],v[off+4]];
+      if(periode==="ytd") row.push(v[15],v[16]);
+      return row;
+    }));
+  return `<thead>${head}</thead><tbody>${body}</tbody>`;
+}
+function renderDivisi(){
+  const which = document.getElementById("selTabel").value;
+  const periode = document.getElementById("selPeriode").value;
+  const tab = which==="prod" ? DATA.divisi[0] : DATA.divisi[1];
+  if(!tab){ document.getElementById("tblDivisi").innerHTML=""; return; }
+  document.getElementById("tblDivisi").innerHTML = tableHtml(tab, periode);
+  const off = periode==="td"?0:(periode==="mtd"?5:10);
+  const est = tab.rows.filter(r=>r.nama.toUpperCase()!=="TOTAL");
+  const labels = est.map(r=>r.nama);
+  if(chartDiv) chartDiv.destroy();
+  document.getElementById("chartDivJudul").textContent = tab.judul+" - "+({td:"To Date",mtd:"Month to Date",ytd:"Year to Date"}[periode]);
+  chartDiv = new Chart(document.getElementById("chartDiv"), {type:"bar",
+    data:{labels, datasets:[
+      {label:"Actual", data:est.map(r=>r.vals[off]), backgroundColor:"#1F6B3C"},
+      {label:"Budget", data:est.map(r=>r.vals[off+1]), backgroundColor:"#F2A900"},
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:"bottom"}}}});
+}
+document.getElementById("selPeriode").addEventListener("change", renderDivisi);
+document.getElementById("selTabel").addEventListener("change", renderDivisi);
+
+function renderKkpa(){
+  const t1=DATA.kkpa[0], t2=DATA.kkpa[1];
+  if(t1){
+    document.getElementById("tblKkpa").innerHTML = tableHtml(t1, "ytd");
+    const est = t1.rows.filter(r=>r.nama.toUpperCase()!=="TOTAL");
+    if(chartKkpa1) chartKkpa1.destroy();
+    chartKkpa1 = new Chart(document.getElementById("chartKkpa1"), {type:"bar",
+      data:{labels:est.map(r=>r.nama), datasets:[
+        {label:"Actual YTD", data:est.map(r=>r.vals[10]), backgroundColor:"#1F6B3C"},
+        {label:"Budget YTD", data:est.map(r=>r.vals[11]), backgroundColor:"#F2A900"}]},
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:"bottom"}}}});
+  }
+  if(t2){
+    const est = t2.rows.filter(r=>r.nama.toUpperCase()!=="TOTAL");
+    if(chartKkpa2) chartKkpa2.destroy();
+    chartKkpa2 = new Chart(document.getElementById("chartKkpa2"), {type:"bar",
+      data:{labels:est.map(r=>r.nama), datasets:[
+        {label:"Actual YTD", data:est.map(r=>r.vals[10]), backgroundColor:"#1565C0"},
+        {label:"Budget YTD", data:est.map(r=>r.vals[11]), backgroundColor:"#90A4AE"}]},
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:"bottom"}}}});
+  }
+}
+
+function renderTren(){
+  if(!DATA.tren.length){ document.getElementById("chartTren") && chartTren && chartTren.destroy(); return; }
+  const labels = DATA.tren.map(d=>d.tgl.getDate()+" "+BLN_S[d.tgl.getMonth()]);
+  if(chartTren) chartTren.destroy();
+  chartTren = new Chart(document.getElementById("chartTren"), {type:"line",
+    data:{labels, datasets:[
+      {label:"Aktual", data:DATA.tren.map(d=>d.actual), borderColor:"#1F6B3C", backgroundColor:"#1F6B3C", tension:.15},
+      {label:"Budget", data:DATA.tren.map(d=>d.budget), borderColor:"#D9534F", backgroundColor:"#D9534F", tension:.15, borderDash:[5,3]},
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:"bottom"}}}});
+}
+
+function renderSumber(){
+  const box = document.getElementById("sumberInfo");
+  if(!DATA){ box.textContent="Belum ada file yang diunggah."; return; }
+  const nama = localStorage.getItem("bbe_wb_name")||"-";
+  const waktu = localStorage.getItem("bbe_wb_time");
+  const waktuS = waktu ? new Date(waktu).toLocaleString("id-ID") : "-";
+  let html = `Nama file terakhir: <b>${nama}</b><br>Diunggah pada: <b>${waktuS}</b><br>`;
+  html += `Tanggal laporan (dari Excel): <b>${DATA.tgl ? DATA.tgl.toLocaleDateString("id-ID") : "-"}</b><br>`;
+  html += `Sheet yang terbaca: ${DATA.sheets.join(", ")}<br>`;
+  if(DATA.warnings.length) html += `<br><span style="color:#B3261E">Peringatan:<br>- ${DATA.warnings.join("<br>- ")}</span>`;
+  box.innerHTML = html;
+}
+
+// ---------- unduh CSV & cetak ----------
+document.getElementById("btnCsv").onclick = ()=>{
+  if(!currentCsv.length){
+    const active = document.querySelector("nav.side a.active").dataset.page;
+    alert("Buka halaman Produksi per Divisi atau KKPA dahulu untuk memilih tabel yang akan diunduh.");
+    return;
+  }
+  const csv = currentCsv.map(row=>row.map(v=> typeof v==="number" ? v.toString().replace(".",",") : `"${v}"`).join(";")).join("\n");
+  const blob = new Blob(["\ufeff"+csv], {type:"text/csv;charset=utf-8;"});
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
+  a.download = "tabel_bbe_"+(DATA.tgl?DATA.tgl.toISOString().slice(0,10):"data")+".csv"; a.click();
+};
+document.getElementById("btnPrint").onclick = ()=> window.print();
+</script>
+</body>
+</html>
