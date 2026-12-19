@@ -488,6 +488,20 @@ function hitungTrenRange(awal, akhir){
   }
   return out;
 }
+// ---- filter data tren yang sudah dihitung penuh (tanpa baca ulang sheet) ----
+// Sumber-agnostik: dipakai baik saat DATA.trenFull berasal dari parse Excel lokal
+// maupun dari JSON hasil sinkron otomatis (Apps Script), karena bentuknya sama:
+// [{tgl: Date|string, actual, budget}, ...]
+function filterTren(trenFull, awal, akhir){
+  if(!Array.isArray(trenFull)) return [];
+  const a=awal?+new Date(awal):null, b=akhir?+new Date(akhir):null;
+  return trenFull.filter(x=>{
+    const t=+new Date(x.tgl);
+    if(a!==null && t<a) return false;
+    if(b!==null && t>b) return false;
+    return true;
+  }).map(x=>({tgl:new Date(x.tgl), actual:x.actual, budget:x.budget}));
+}
 // ---- sisa HKE bulan berjalan ----
 function hitungSisaHkeBulan(tgl){
   const hkWs=cellsOf("Hari Kerja & BGT"); if(!tgl||!hkWs) return null;
@@ -540,8 +554,9 @@ function parseWorkbook(){
   if(tgl && rekapWs && hkWs){
     DATA.trenAwalTahun = new Date(tgl.getFullYear(), 0, 1);
     DATA.trenAkhirData = new Date(tgl);
+    DATA.trenFull = hitungTrenRange(DATA.trenAwalTahun, DATA.trenAkhirData);
     const awal30 = new Date(tgl); awal30.setDate(awal30.getDate()-29);
-    DATA.tren = hitungTrenRange(awal30, tgl);
+    DATA.tren = filterTren(DATA.trenFull, awal30, tgl);
   } else {
     DATA.warnings.push("Tren harian tidak bisa dihitung (sheet 'Rekap OU' atau 'Hari Kerja & BGT' tidak lengkap).");
   }
@@ -845,7 +860,7 @@ function renderTren(){
   const dIn = document.getElementById("trenDari"), dOut = document.getElementById("trenSampai");
   const awal = dIn.value ? new Date(dIn.value+"T00:00:00") : DATA.trenAwalTahun;
   const akhir = dOut.value ? new Date(dOut.value+"T00:00:00") : DATA.trenAkhirData;
-  const data = hitungTrenRange(awal, akhir);
+  const data = filterTren(DATA.trenFull, awal, akhir);
   document.getElementById("trenJudul").textContent = "Realisasi Harian vs Budget - Inti + KKPA (Ton), "+
     awal.toLocaleDateString("id-ID")+" s.d. "+akhir.toLocaleDateString("id-ID");
   if(!data.length){
