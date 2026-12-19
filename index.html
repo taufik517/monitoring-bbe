@@ -190,8 +190,18 @@ footer.src{font-size:11px;color:var(--abu);padding:14px 22px;}
     <section class="page" id="page-tren">
       <div id="emptyTren" class="empty"><b>Belum ada data</b>Unggah file Excel terlebih dulu.</div>
       <div id="trenBody" style="display:none">
-        <div class="note">Tren dihitung dari sheet <b>Rekap OU</b> dan <b>KKPA</b> (realisasi harian) dibandingkan budget harian pada <b>Hari Kerja &amp; BGT</b>. Menampilkan maksimum 30 hari terakhir sampai tanggal laporan.</div>
-        <div class="card"><h3>Realisasi Harian vs Budget - Inti + KKPA (Ton)</h3><div class="chartbox" style="height:340px"><canvas id="chartTren"></canvas></div></div>
+        <div class="note">Tren dihitung dari sheet <b>Rekap OU</b> dan <b>KKPA</b> (realisasi harian) dibandingkan budget harian pada <b>Hari Kerja &amp; BGT</b>. Pilih bulan atau rentang tanggal sendiri untuk melihat data hari-hari sebelumnya - semua tersedia sejak awal tahun berjalan.</div>
+        <div class="toolbar">
+          <label>Bulan cepat:</label>
+          <select id="selTrenBulan"><option value="">- pilih bulan -</option></select>
+          <label>Dari:</label>
+          <input type="date" id="trenDari">
+          <label>Sampai:</label>
+          <input type="date" id="trenSampai">
+          <button class="btn" id="btnTren30">30 hari terakhir</button>
+        </div>
+        <div class="card" style="margin-bottom:14px"><h3 id="trenJudul">Realisasi Harian vs Budget - Inti + KKPA (Ton)</h3><div class="chartbox" style="height:340px"><canvas id="chartTren"></canvas></div></div>
+        <div class="card"><h3>Ringkasan Periode Terpilih</h3><div id="trenRingkasan" style="font-size:13px;line-height:1.8"></div></div>
       </div>
     </section>
 
@@ -444,6 +454,40 @@ function hitungBulanan(tgl){
   }
   return out;
 }
+// ---- tren harian untuk rentang tanggal bebas (dipakai ulang oleh UI) ----
+function hitungTrenRange(awal, akhir){
+  const rekapWs=cellsOf("Rekap OU"), kkpaRawWs=cellsOf("KKPA"), hkWs=cellsOf("Hari Kerja & BGT");
+  const out=[];
+  if(!awal||!akhir||!rekapWs||!hkWs) return out;
+  const actInti={}, actKkpa={}, bgtInti={}, bgtKkpa={};
+  const maxR1=maxRowOf(rekapWs);
+  for(let r=2;r<=maxR1;r++){
+    const d=excelDate(val(rekapWs,r,2)); if(!d||d<awal||d>akhir) continue;
+    const crop=val(rekapWs,r,12); if(typeof crop==="number") actInti[d.toDateString()]=(actInti[d.toDateString()]||0)+crop/1000;
+  }
+  if(kkpaRawWs){
+    const maxR2=maxRowOf(kkpaRawWs);
+    for(let r=2;r<=maxR2;r++){
+      const d=excelDate(val(kkpaRawWs,r,2)); if(!d||d<awal||d>akhir) continue;
+      const crop=val(kkpaRawWs,r,12); if(typeof crop==="number") actKkpa[d.toDateString()]=(actKkpa[d.toDateString()]||0)+crop/1000;
+    }
+  }
+  const maxR3=maxRowOf(hkWs);
+  for(let r=10;r<=maxR3;r++){
+    const d=excelDate(val(hkWs,r,3)); if(!d||d<awal||d>akhir) continue;
+    const bEst=val(hkWs,r,45); if(typeof bEst==="number") bgtInti[d.toDateString()]=bEst;
+    const bL=val(hkWs,r,59), bP=val(hkWs,r,61);
+    let bk=0; if(typeof bL==="number") bk+=bL; if(typeof bP==="number") bk+=bP;
+    bgtKkpa[d.toDateString()]=bk;
+  }
+  const oneDay=24*3600*1000;
+  for(let t=awal.getTime(); t<=akhir.getTime(); t+=oneDay){
+    const d=new Date(t); const key=d.toDateString();
+    const a=(actInti[key]||0)+(actKkpa[key]||0), b=(bgtInti[key]||0)+(bgtKkpa[key]||0);
+    if(a>0.0001||b>0.0001) out.push({tgl:new Date(d), actual:a, budget:b});
+  }
+  return out;
+}
 // ---- sisa HKE bulan berjalan ----
 function hitungSisaHkeBulan(tgl){
   const hkWs=cellsOf("Hari Kerja & BGT"); if(!tgl||!hkWs) return null;
@@ -491,37 +535,13 @@ function parseWorkbook(){
   // ---- produksi bulanan (Jan s.d. bulan laporan) ----
   DATA.bulanan = hitungBulanan(tgl);
   DATA.hke.sisaBulan = hitungSisaHkeBulan(tgl);
-  // ---- tren harian ----
-  const rekapWs = cellsOf("Rekap OU"), kkpaRawWs = cellsOf("KKPA"), hkWs = cellsOf("Hari Kerja & BGT");
+  // ---- tren harian: data penuh dari 1 Januari s.d. tanggal laporan, default tampil 30 hari terakhir ----
+  const rekapWs = cellsOf("Rekap OU"), hkWs = cellsOf("Hari Kerja & BGT");
   if(tgl && rekapWs && hkWs){
-    const awal = new Date(tgl); awal.setDate(awal.getDate()-29);
-    const actInti={}, actKkpa={}, bgtInti={}, bgtKkpa={};
-    const maxR1 = rekapWs["!ref"] ? XLSX.utils.decode_range(rekapWs["!ref"]).e.r+1 : 400;
-    for(let r=2;r<=maxR1;r++){
-      const d=excelDate(val(rekapWs,r,2)); if(!d||d<awal||d>tgl) continue;
-      const crop = val(rekapWs,r,12); if(typeof crop==="number") actInti[d.toDateString()] = (actInti[d.toDateString()]||0) + crop/1000;
-    }
-    if(kkpaRawWs){
-      const maxR2 = XLSX.utils.decode_range(kkpaRawWs["!ref"]).e.r+1;
-      for(let r=2;r<=maxR2;r++){
-        const d=excelDate(val(kkpaRawWs,r,2)); if(!d||d<awal||d>tgl) continue;
-        const crop = val(kkpaRawWs,r,12); if(typeof crop==="number") actKkpa[d.toDateString()] = (actKkpa[d.toDateString()]||0) + crop/1000;
-      }
-    }
-    const maxR3 = XLSX.utils.decode_range(hkWs["!ref"]).e.r+1;
-    for(let r=10;r<=maxR3;r++){
-      const d=excelDate(val(hkWs,r,3)); if(!d||d<awal||d>tgl) continue;
-      const bEst = val(hkWs,r,45); if(typeof bEst==="number") bgtInti[d.toDateString()] = bEst;
-      const bL = val(hkWs,r,59), bP = val(hkWs,r,61);
-      let bk = 0; if(typeof bL==="number") bk+=bL; if(typeof bP==="number") bk+=bP;
-      bgtKkpa[d.toDateString()] = bk;
-    }
-    for(let i=0;i<30;i++){
-      const d = new Date(awal); d.setDate(d.getDate()+i); if(d>tgl) break;
-      const key=d.toDateString();
-      const a = (actInti[key]||0)+(actKkpa[key]||0), b=(bgtInti[key]||0)+(bgtKkpa[key]||0);
-      if(a>0.0001 || b>0.0001) DATA.tren.push({tgl:new Date(d), actual:a, budget:b});
-    }
+    DATA.trenAwalTahun = new Date(tgl.getFullYear(), 0, 1);
+    DATA.trenAkhirData = new Date(tgl);
+    const awal30 = new Date(tgl); awal30.setDate(awal30.getDate()-29);
+    DATA.tren = hitungTrenRange(awal30, tgl);
   } else {
     DATA.warnings.push("Tren harian tidak bisa dihitung (sheet 'Rekap OU' atau 'Hari Kerja & BGT' tidak lengkap).");
   }
@@ -560,7 +580,7 @@ function renderActivePage(){
   if(active==="kkpa") renderKkpa();
   if(active==="perdivisi") renderPerDivisi();
   if(active==="panen") renderPanen();
-  if(active==="tren") renderTren();
+  if(active==="tren"){ setupTrenControls(); renderTren(); }
 }
 
 let chartAch=null, chartDiv=null, chartKkpa1=null, chartKkpa2=null, chartTren=null, chartBulanan=null, chartInterval=null;
@@ -577,11 +597,15 @@ function renderDashboard(){
   const tot = t1.rows.find(r=>r.nama.toUpperCase()==="TOTAL");
   const est = t1.rows.filter(r=>r.nama.toUpperCase()!=="TOTAL");
   const v = tot.vals;
+  const sisaFY = (v[15]||0)-(v[10]||0);
+  const card4 = sisaFY > 0.5
+    ? {label:"Sisa Program FY", val: fmt0(sisaFY)+" MT", sub:"Target harian: "+(DATA.hke.sisa?fmt0(sisaFY/DATA.hke.sisa):"-")+" MT/hari"}
+    : {label:"Sisa Program FY", val: "Tercapai", sub:"Capaian FY "+pct1(v[16])+" dari budget "+fmt0(v[15])+" MT"};
   const cards = [
     {label:"Produksi Hari Ini", val: fmt0(v[0])+" MT", sub:"Budget "+fmt0(v[1])+" MT &middot; "+pct1(v[0]&&v[1]?v[0]/v[1]:null)},
     {label:"MTD (Bulan Berjalan)", val: fmt0(v[5])+" MT", sub:"Budget "+fmt0(v[6])+" MT &middot; "+pct1(v[5]&&v[6]?v[5]/v[6]:null)},
     {label:"YTD (Tahun Berjalan)", val: fmt0(v[10])+" MT", sub:"Budget "+fmt0(v[11])+" MT &middot; Capaian FY "+pct1(v[16])},
-    {label:"Sisa Program FY", val: fmt0(Math.max((v[15]||0)-(v[10]||0),0))+" MT", sub:"Target harian: "+fmt0(DATA.hke.sisa? Math.max((v[15]||0)-(v[10]||0),0)/DATA.hke.sisa : null)+" MT/hari"},
+    card4,
   ];
   document.getElementById("kpiCards").innerHTML = cards.map(c=>`
     <div class="card kpi"><div class="label">${c.label}</div><div class="val">${c.val}</div><div class="sub">${c.sub}</div></div>`).join("");
@@ -621,12 +645,12 @@ function renderDashboard(){
     box.innerHTML = `<div class="empty" style="padding:20px 10px"><b>Belum bisa dihitung</b>Data budget harian bulan ini belum lengkap.</div>`;
   }
   // ---- callout divisi paling tertinggal (MTD Act vs Bgt) ----
-  const mtd = est.map(r=>({nama:r.nama, gap:r.vals[8]})).sort((a,b)=>a.gap-b.gap);
+  const mtd = est.map(r=>({nama:r.nama, actMtd:r.vals[5], bgtMtd:r.vals[6], gap:r.vals[8]})).sort((a,b)=>a.gap-b.gap);
   const worst = mtd[0];
   document.getElementById("tertinggalBox").innerHTML = worst ? (
     worst.gap < 0
-      ? `Divisi <b>${worst.nama}</b> paling tertinggal bulan ini, realisasi MTD <b style="color:var(--merah)">${pct1(worst.gap)}</b> dari budget. Perlu perhatian supaya tidak menyeret capaian BBE akhir bulan.`
-      : `Semua divisi sudah mencapai budget MTD. Divisi terendah: <b>${worst.nama}</b> (${pct1(worst.gap)}).`
+      ? `Divisi <b>${worst.nama}</b> paling tertinggal bulan ini: realisasi MTD <b>${fmt0(worst.actMtd)} Ton</b> dari budget <b>${fmt0(worst.bgtMtd)} Ton</b> (selisih <b style="color:var(--merah)">${fmt0(worst.actMtd-worst.bgtMtd)} Ton</b>, ${pct1(worst.gap)}). Perlu perhatian supaya tidak menyeret capaian BBE akhir bulan.`
+      : `Semua divisi sudah mencapai budget MTD. Divisi terendah: <b>${worst.nama}</b>, realisasi <b>${fmt0(worst.actMtd)}</b> / budget <b>${fmt0(worst.bgtMtd)} Ton</b> (${pct1(worst.gap)}).`
   ) : "-";
 }
 
@@ -788,16 +812,61 @@ function renderKkpa(){
   }
 }
 
+function isoDate(d){ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+function setupTrenControls(){
+  const selBulan = document.getElementById("selTrenBulan");
+  if(selBulan.options.length<=1){
+    selBulan.innerHTML = `<option value="">- pilih bulan -</option>` +
+      BLN_ID.slice(0, DATA.tgl.getMonth()+1).map((nm,i)=>`<option value="${i}">${nm} ${DATA.tgl.getFullYear()}</option>`).join("");
+  }
+  const dIn = document.getElementById("trenDari"), dOut = document.getElementById("trenSampai");
+  const min = isoDate(DATA.trenAwalTahun), max = isoDate(DATA.trenAkhirData);
+  dIn.min = min; dIn.max = max; dOut.min = min; dOut.max = max;
+  if(!dIn.value){ const d30=new Date(DATA.trenAkhirData); d30.setDate(d30.getDate()-29); dIn.value = isoDate(d30<DATA.trenAwalTahun?DATA.trenAwalTahun:d30); dOut.value = max; }
+  selBulan.onchange = ()=>{
+    if(selBulan.value===""){ return; }
+    const m = +selBulan.value;
+    const awal = new Date(DATA.tgl.getFullYear(), m, 1);
+    const akhirBulan = new Date(DATA.tgl.getFullYear(), m+1, 0);
+    const akhir = akhirBulan > DATA.trenAkhirData ? DATA.trenAkhirData : akhirBulan;
+    dIn.value = isoDate(awal); dOut.value = isoDate(akhir);
+    renderTren();
+  };
+  dIn.onchange = ()=>{ selBulan.value=""; renderTren(); };
+  dOut.onchange = ()=>{ selBulan.value=""; renderTren(); };
+  document.getElementById("btnTren30").onclick = ()=>{
+    selBulan.value="";
+    const d30=new Date(DATA.trenAkhirData); d30.setDate(d30.getDate()-29);
+    dIn.value = isoDate(d30<DATA.trenAwalTahun?DATA.trenAwalTahun:d30); dOut.value = max;
+    renderTren();
+  };
+}
 function renderTren(){
-  if(!DATA.tren.length){ document.getElementById("chartTren") && chartTren && chartTren.destroy(); return; }
-  const labels = DATA.tren.map(d=>d.tgl.getDate()+" "+BLN_S[d.tgl.getMonth()]);
+  const dIn = document.getElementById("trenDari"), dOut = document.getElementById("trenSampai");
+  const awal = dIn.value ? new Date(dIn.value+"T00:00:00") : DATA.trenAwalTahun;
+  const akhir = dOut.value ? new Date(dOut.value+"T00:00:00") : DATA.trenAkhirData;
+  const data = hitungTrenRange(awal, akhir);
+  document.getElementById("trenJudul").textContent = "Realisasi Harian vs Budget - Inti + KKPA (Ton), "+
+    awal.toLocaleDateString("id-ID")+" s.d. "+akhir.toLocaleDateString("id-ID");
+  if(!data.length){
+    if(chartTren){ chartTren.destroy(); chartTren=null; }
+    document.getElementById("trenRingkasan").innerHTML = "Tidak ada data pada rentang tanggal ini (kemungkinan hari libur/tanpa aktivitas).";
+    return;
+  }
+  const labels = data.map(d=>d.tgl.getDate()+" "+BLN_S[d.tgl.getMonth()]);
   if(chartTren) chartTren.destroy();
   chartTren = new Chart(document.getElementById("chartTren"), {type:"line",
     data:{labels, datasets:[
-      {label:"Aktual", data:DATA.tren.map(d=>d.actual), borderColor:"#1F6B3C", backgroundColor:"#1F6B3C", tension:.15},
-      {label:"Budget", data:DATA.tren.map(d=>d.budget), borderColor:"#D9534F", backgroundColor:"#D9534F", tension:.15, borderDash:[5,3]},
+      {label:"Aktual", data:data.map(d=>d.actual), borderColor:"#1F6B3C", backgroundColor:"#1F6B3C", tension:.15},
+      {label:"Budget", data:data.map(d=>d.budget), borderColor:"#D9534F", backgroundColor:"#D9534F", tension:.15, borderDash:[5,3]},
     ]},
     options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:"bottom"}}}});
+  const totA = data.reduce((s,d)=>s+d.actual,0), totB = data.reduce((s,d)=>s+d.budget,0);
+  const rataA = totA/data.length;
+  document.getElementById("trenRingkasan").innerHTML =
+    `Jumlah hari dengan data: <b>${data.length}</b> &middot; Total Aktual: <b>${fmt0(totA)} Ton</b> &middot; Total Budget: <b>${fmt0(totB)} Ton</b> &middot; `+
+    `Selisih: <b style="color:${(totA-totB)<0?'var(--merah)':'var(--hijau)'}">${fmt0(totA-totB)} Ton</b> (${totB?pct1(totA/totB-1):"-"}) &middot; Rata-rata harian: <b>${fmt0(rataA)} Ton/hari</b>`;
+  currentCsv = [["Tanggal","Aktual","Budget"]].concat(data.map(d=>[d.tgl.toLocaleDateString("id-ID"), d.actual, d.budget]));
 }
 
 function renderSumber(){
