@@ -109,6 +109,7 @@ footer.src{font-size:11px;color:var(--abu);padding:14px 22px;}
         <div class="status" id="statusline"><span class="dot off"></span>Belum ada data - unggah file Excel untuk mulai</div>
       </div>
       <div class="btnrow">
+        <button class="btn" id="btnRefresh" style="display:none">&#8635; Refresh Data</button>
         <button class="btn" id="btnLock">&#128274; Admin</button>
         <button class="btn solid" id="btnUpload" disabled title="Masuk sebagai Admin dahulu">&#8593; Update Excel</button>
         <button class="btn" id="btnCsv" disabled>&#8595; Unduh CSV</button>
@@ -211,10 +212,16 @@ footer.src{font-size:11px;color:var(--abu);padding:14px 22px;}
         <div id="sumberInfo" style="font-size:13px;line-height:1.8">Belum ada file yang diunggah.</div>
       </div>
       <div class="note">
+        <b>Tentang sinkron otomatis</b><br>
+        - Jika &ldquo;Sinkron otomatis aktif&rdquo; muncul di atas, data diambil otomatis dari file Excel yang diunggah admin ke Google Drive (lewat Google Apps Script), sehingga siapa pun yang membuka tautan ini langsung melihat data yang sama, tanpa perlu upload Excel sendiri.<br>
+        - Admin tanaman tetap mengisi Excel seperti biasa, tidak ada perubahan apa pun pada cara kerja mereka. Hanya satu orang (pemilik folder Drive) yang perlu mengunggah ulang file Excel yang diterima ke folder Drive itu setiap ada pembaruan.<br>
+        - Tombol &ldquo;Upload Excel&rdquo; manual tetap tersedia sebagai cadangan jika sinkron otomatis sedang bermasalah.<br>
+      </div>
+      <div class="note">
         <b>Keterbatasan versi ini</b><br>
-        - Ini contoh/demo yang berjalan sepenuhnya di browser Anda. File Excel tidak dikirim ke server mana pun.<br>
-        - Mode &ldquo;Admin&rdquo; di atas hanya kunci tampilan untuk demo, <b>bukan keamanan sesungguhnya</b> (kata sandinya bisa dilihat siapa saja yang membuka kode halaman ini). Untuk pemakaian sungguhan perlu pemeriksaan di server.
-        <br>- Data tersimpan hanya di peramban (browser) ini saja. Jika dibuka di perangkat/peramban lain, data harus diunggah ulang.<br>
+        - Mode upload manual berjalan sepenuhnya di browser Anda; file Excel yang diunggah manual tidak dikirim ke server mana pun. Mode sinkron otomatis mengirim file Excel ke Google Drive/Apps Script milik admin (bukan server pihak ketiga lain).<br>
+        - Mode &ldquo;Admin&rdquo; di atas hanya kunci tampilan untuk demo, <b>bukan keamanan sesungguhnya</b> (kata sandinya bisa dilihat siapa saja yang membuka kode halaman ini). Begitu juga token sinkron otomatis di URL Apps Script - bukan keamanan sungguhan, hanya mencegah akses sembarangan.
+        <br>- Data hasil upload manual tersimpan hanya di peramban (browser) itu saja. Jika dibuka di perangkat/peramban lain tanpa sinkron otomatis aktif, data harus diunggah ulang.<br>
         - Tidak ada data blok/field (kode, luas, tahun tanam per blok) pada file sumber, sehingga halaman &ldquo;Per Divisi Detail&rdquo; dibuat sebagai pengganti sementara dengan granularitas Divisi (BBE01-BBE04), bukan per blok.<br>
         - Excel sumber ini baru berisi data tahun berjalan (2026) saja, tidak ada sheet tahun-tahun sebelumnya, sehingga halaman &ldquo;Historis&rdquo; (perbandingan tahun ke tahun) belum bisa dibuat. Bisa ditambahkan nanti kalau file Daily Report tahun-tahun lalu sudah tersedia.<br>
         - Halaman &ldquo;Produksi Bulanan&rdquo; dan &ldquo;Panen &amp; Rotasi&rdquo; adalah rancangan dan tampilan asli, dibuat terinspirasi dari konsep dashboard RPE milik estate lain, bukan salinan dari kode atau desainnya.
@@ -238,6 +245,17 @@ footer.src{font-size:11px;color:var(--abu);padding:14px 22px;}
 const ADMIN_PASS = "bbe2026"; // demo saja -- lihat catatan di halaman "Data & Sumber"
 let WB = null, DATA = null, isAdmin = false;
 let currentCsv = [];
+
+// ---------- SINKRON OTOMATIS (Google Apps Script) ----------
+// Isi syncUrl dengan Web App URL dari Code.gs (lihat BACA_DULU.txt) untuk
+// mengaktifkan mode sinkron otomatis (atasan tidak perlu upload Excel sendiri).
+// Biarkan syncUrl kosong ("") untuk tetap memakai mode upload manual seperti biasa.
+const CONFIG = {
+  syncUrl: "https://script.google.com/macros/s/AKfycbzI5ICDcFA1fgtEdCWrv_nvyqpMg5HiaOL-aODOm8xuIWcdsObuDgLptJmbrpE3SmY0/exec",
+  token: "bbe-pamukan1-2026",
+  autoRefreshMinutes: 20, // sinkron ulang otomatis tiap sekian menit selama halaman dibuka
+};
+let autoSyncActive = false, autoSyncTimer = null;
 
 const BLN_ID = ["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
 const BLN_S = ["Jan","Feb","Mar","Apr","Mei","Jun","Jul","Agu","Sep","Okt","Nov","Des"];
@@ -282,6 +300,13 @@ function updateLockUI(){
 
 // ---------- upload ----------
 document.getElementById("btnUpload").onclick = ()=> document.getElementById("fileInput").click();
+document.getElementById("btnRefresh").onclick = async ()=>{
+  const btn = document.getElementById("btnRefresh");
+  btn.disabled = true; btn.textContent = "\u21BB Menyinkron...";
+  const ok = await tryAutoSync(true);
+  btn.disabled = false; btn.textContent = "\u21BB Refresh Data";
+  if(!ok) alert("Sinkron otomatis gagal. Memakai data terakhir yang tersedia (jika ada).");
+};
 document.getElementById("fileInput").addEventListener("change", e=>{
   const f = e.target.files[0]; if(!f) return;
   const reader = new FileReader();
@@ -308,7 +333,49 @@ function base64ToArrayBuffer(b64){
   for(let i=0;i<binary.length;i++) bytes[i]=binary.charCodeAt(i);
   return bytes.buffer;
 }
-window.addEventListener("load", ()=>{
+// ---------- sinkron otomatis: ambil DATA sudah-jadi (JSON) dari Apps Script ----------
+// Tanggal datang sebagai string "yyyy-MM-dd" dari Code.gs - ubah balik jadi Date
+// supaya seluruh kode render (yang sama persis dipakai mode upload manual) jalan tanpa diubah.
+function hydrateDataDates(d){
+  if(d.tgl) d.tgl = new Date(d.tgl+"T00:00:00");
+  if(d.trenAwalTahun) d.trenAwalTahun = new Date(d.trenAwalTahun+"T00:00:00");
+  if(d.trenAkhirData) d.trenAkhirData = new Date(d.trenAkhirData+"T00:00:00");
+  (d.trenFull||[]).forEach(x=>{ x.tgl = new Date(x.tgl+"T00:00:00"); });
+  if(d.trenFull && d.trenAkhirData){
+    const awal30 = new Date(d.trenAkhirData); awal30.setDate(awal30.getDate()-29);
+    d.tren = filterTren(d.trenFull, awal30, d.trenAkhirData);
+  } else { d.tren = []; }
+  return d;
+}
+async function tryAutoSync(force){
+  if(!CONFIG.syncUrl) return false;
+  try{
+    const u = new URL(CONFIG.syncUrl);
+    u.searchParams.set("token", CONFIG.token);
+    if(force) u.searchParams.set("refresh","1");
+    const res = await fetch(u.toString(), {cache:"no-store"});
+    const json = await res.json();
+    if(!json.ok) throw new Error(json.error||"Respons Apps Script tidak OK.");
+    DATA = hydrateDataDates(json.data);
+    WB = null; // tidak ada workbook lokal dalam mode sinkron otomatis
+    autoSyncActive = true;
+    renderAll();
+    scheduleAutoSync();
+    return true;
+  }catch(err){
+    console.warn("Sinkron otomatis gagal, memakai mode upload manual:", err);
+    autoSyncActive = false;
+    return false;
+  }
+}
+function scheduleAutoSync(){
+  if(autoSyncTimer) clearInterval(autoSyncTimer);
+  if(!CONFIG.syncUrl || !CONFIG.autoRefreshMinutes) return;
+  autoSyncTimer = setInterval(()=>tryAutoSync(false), CONFIG.autoRefreshMinutes*60*1000);
+}
+window.addEventListener("load", async ()=>{
+  const synced = await tryAutoSync(false);
+  if(synced) return;
   const b64 = localStorage.getItem("bbe_wb_b64");
   if(b64){
     try{
@@ -574,11 +641,14 @@ function parseWorkbook(){
 // ---------- render umum ----------
 function renderAll(){
   const ok = !!DATA && !!DATA.tgl;
+  const syncBadge = autoSyncActive ? ` &middot; <span style="color:#1565C0">&#8635; Sinkron otomatis aktif</span>` : "";
   document.getElementById("statusline").innerHTML = ok
-    ? `<span class="dot on"></span>Data s.d. <b>${DATA.tgl.getDate()} ${BLN_ID[DATA.tgl.getMonth()]} ${DATA.tgl.getFullYear()}</b> &middot; Sisa HKE tahun ini: <b>${DATA.hke.sisa ?? "-"}</b>`
+    ? `<span class="dot on"></span>Data s.d. <b>${DATA.tgl.getDate()} ${BLN_ID[DATA.tgl.getMonth()]} ${DATA.tgl.getFullYear()}</b> &middot; Sisa HKE tahun ini: <b>${DATA.hke.sisa ?? "-"}</b>${syncBadge}`
     : `<span class="dot off"></span>Belum ada data - unggah file Excel untuk mulai`;
   document.getElementById("btnCsv").disabled = !ok;
   document.getElementById("btnPrint").disabled = !ok;
+  document.getElementById("btnRefresh").style.display = CONFIG.syncUrl ? "inline-block" : "none";
+  document.getElementById("btnUpload").title = autoSyncActive ? "Mode sinkron otomatis aktif - upload manual tetap bisa dipakai sebagai cadangan" : (isAdmin?"":"Masuk sebagai Admin dahulu");
   ["Dash","Divisi","Bulanan","Kkpa","Perdivisi","Panen","Tren"].forEach(k=>{
     document.getElementById("empty"+k).style.display = ok ? "none" : "block";
     document.getElementById(k[0].toLowerCase()+k.slice(1)+"Body").style.display = ok ? "block" : "none";
@@ -887,10 +957,18 @@ function renderTren(){
 function renderSumber(){
   const box = document.getElementById("sumberInfo");
   if(!DATA){ box.textContent="Belum ada file yang diunggah."; return; }
-  const nama = localStorage.getItem("bbe_wb_name")||"-";
-  const waktu = localStorage.getItem("bbe_wb_time");
-  const waktuS = waktu ? new Date(waktu).toLocaleString("id-ID") : "-";
-  let html = `Nama file terakhir: <b>${nama}</b><br>Diunggah pada: <b>${waktuS}</b><br>`;
+  let html = "";
+  if(autoSyncActive){
+    const waktuS = DATA.sumberUpdated ? new Date(DATA.sumberUpdated).toLocaleString("id-ID") : "-";
+    html += `Mode: <b style="color:#1565C0">Sinkron otomatis (Google Drive + Apps Script)</b><br>`;
+    html += `Nama file di Drive: <b>${DATA.sumberFile||"-"}</b><br>Terakhir diubah di Drive: <b>${waktuS}</b><br>`;
+  } else {
+    const nama = localStorage.getItem("bbe_wb_name")||"-";
+    const waktu = localStorage.getItem("bbe_wb_time");
+    const waktuS = waktu ? new Date(waktu).toLocaleString("id-ID") : "-";
+    html += `Mode: <b>Upload manual (tersimpan di peramban ini saja)</b><br>`;
+    html += `Nama file terakhir: <b>${nama}</b><br>Diunggah pada: <b>${waktuS}</b><br>`;
+  }
   html += `Tanggal laporan (dari Excel): <b>${DATA.tgl ? DATA.tgl.toLocaleDateString("id-ID") : "-"}</b><br>`;
   html += `Sheet yang terbaca: ${DATA.sheets.join(", ")}<br>`;
   if(DATA.warnings.length) html += `<br><span style="color:#B3261E">Peringatan:<br>- ${DATA.warnings.join("<br>- ")}</span>`;
