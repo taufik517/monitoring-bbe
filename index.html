@@ -15,7 +15,7 @@
 *{box-sizing:border-box;}
 body{margin:0;font-family:"Segoe UI",Arial,sans-serif;background:var(--bg);color:var(--teks);}
 .shell{display:flex;min-height:100vh;}
-nav.side{width:230px;background:var(--hijau);color:#fff;flex-shrink:0;padding:18px 0;}
+nav.side{width:230px;background:var(--hijau);color:#fff;flex-shrink:0;padding:18px 0;display:flex;flex-direction:column;}
 nav.side .brand{padding:0 20px 18px;border-bottom:1px solid rgba(255,255,255,.15);margin-bottom:10px;}
 nav.side .brand b{font-size:17px;display:block;}
 nav.side .brand span{font-size:11px;opacity:.8;}
@@ -84,6 +84,7 @@ footer.src{font-size:11px;color:var(--abu);padding:14px 22px;}
   nav.side .brand{display:none;}
   nav.side a{border-left:none;border-bottom:3px solid transparent;flex-shrink:0;}
   nav.side a.active{border-bottom-color:var(--kuning);}
+  nav.side > div[style]{display:none;}
 }
 </style>
 </head>
@@ -93,9 +94,13 @@ footer.src{font-size:11px;color:var(--abu);padding:14px 22px;}
     <div class="brand"><b>MONITORING BBE</b><span>Bebunga Estate - Produksi</span></div>
     <a data-page="dashboard" class="active"><span class="ic">&#9679;</span> Dashboard</a>
     <a data-page="divisi"><span class="ic">&#9636;</span> Produksi per Divisi</a>
+    <a data-page="bulanan"><span class="ic">&#128197;</span> Produksi Bulanan</a>
     <a data-page="kkpa"><span class="ic">&#9673;</span> KKPA</a>
+    <a data-page="perdivisi"><span class="ic">&#9873;</span> Per Divisi Detail</a>
+    <a data-page="panen"><span class="ic">&#9986;</span> Panen &amp; Rotasi</a>
     <a data-page="tren"><span class="ic">&#9776;</span> Tren Harian</a>
     <a data-page="sumber"><span class="ic">&#9881;</span> Data &amp; Sumber</a>
+    <div style="padding:14px 20px 4px;margin-top:auto;font-size:10.5px;opacity:.65;border-top:1px solid rgba(255,255,255,.15)">Dashboard by Taufik Nur Hidayat</div>
   </nav>
   <main>
     <header class="top">
@@ -118,7 +123,14 @@ footer.src{font-size:11px;color:var(--abu);padding:14px 22px;}
         <div class="grid kpi" style="margin-bottom:16px" id="kpiCards"></div>
         <div class="grid grid2a">
           <div class="card"><h3>Produksi per Divisi - Capaian YTD (%)</h3><div class="chartbox"><canvas id="chartAch"></canvas></div></div>
+          <div class="card">
+            <h3>Target Akhir Bulan</h3>
+            <div id="targetBulanBox"></div>
+          </div>
+        </div>
+        <div class="grid grid2a" style="margin-top:14px">
           <div class="card"><h3>Ranking Pencapaian YTD</h3><div id="rankBox"></div></div>
+          <div class="card"><h3>Perhatian</h3><div id="tertinggalBox" style="font-size:13px;line-height:1.7"></div></div>
         </div>
       </div>
     </section>
@@ -137,6 +149,15 @@ footer.src{font-size:11px;color:var(--abu);padding:14px 22px;}
       </div>
     </section>
 
+    <section class="page" id="page-bulanan">
+      <div id="emptyBulanan" class="empty"><b>Belum ada data</b>Unggah file Excel terlebih dulu.</div>
+      <div id="bulananBody" style="display:none">
+        <div class="note" id="bulananNote">Produksi bulanan dihitung dengan menjumlahkan realisasi harian (Rekap OU + KKPA) dan budget harian (Hari Kerja &amp; BGT) per bulan, Januari sampai bulan laporan. Bulan berjalan masih dibandingkan dengan budget satu bulan penuh, jadi wajar jika kelihatan di bawah sebelum bulan selesai.</div>
+        <div class="card" style="margin-bottom:14px"><h3>Aktual vs Budget per Bulan (Ton)</h3><div class="chartbox"><canvas id="chartBulanan"></canvas></div></div>
+        <div class="card"><h3>Detail Bulanan</h3><div class="tablewrap"><table id="tblBulanan"></table></div></div>
+      </div>
+    </section>
+
     <section class="page" id="page-kkpa">
       <div id="emptyKkpa" class="empty"><b>Belum ada data</b>Unggah file Excel terlebih dulu.</div>
       <div id="kkpaBody" style="display:none">
@@ -145,6 +166,24 @@ footer.src{font-size:11px;color:var(--abu);padding:14px 22px;}
           <div class="card"><h3>YPH KKPA (MT/Ha)</h3><div class="chartbox"><canvas id="chartKkpa2"></canvas></div></div>
         </div>
         <div class="card"><h3>Tabel KKPA</h3><div class="tablewrap"><table id="tblKkpa"></table></div></div>
+      </div>
+    </section>
+
+    <section class="page" id="page-perdivisi">
+      <div id="emptyPerdivisi" class="empty"><b>Belum ada data</b>Unggah file Excel terlebih dulu.</div>
+      <div id="perdivisiBody" style="display:none">
+        <div class="note">Excel sumber ini baru sampai level <b>Divisi</b> (BBE01-BBE04), belum ada kode blok/field, luas per blok, atau tahun tanam. Halaman ini jadi pengganti sementara untuk &ldquo;Per Blok&rdquo; sampai data itu tersedia.</div>
+        <div class="grid kpi" style="margin-bottom:16px" id="kpiPerdivisi"></div>
+        <div class="card"><h3>Detail per Divisi (YTD)</h3><div class="tablewrap"><table id="tblPerdivisi"></table></div></div>
+      </div>
+    </section>
+
+    <section class="page" id="page-panen">
+      <div id="emptyPanen" class="empty"><b>Belum ada data</b>Unggah file Excel terlebih dulu.</div>
+      <div id="panenBody" style="display:none">
+        <div class="grid kpi" style="margin-bottom:16px" id="kpiPanen"></div>
+        <div class="card" style="margin-bottom:14px"><h3>Harvesting Interval per Divisi (YTD, % hari panen)</h3><div class="chartbox"><canvas id="chartInterval"></canvas></div></div>
+        <div class="card"><h3>Detail Panen &amp; Rotasi (YTD)</h3><div class="tablewrap"><table id="tblPanen"></table></div></div>
       </div>
     </section>
 
@@ -166,11 +205,13 @@ footer.src{font-size:11px;color:var(--abu);padding:14px 22px;}
         - Ini contoh/demo yang berjalan sepenuhnya di browser Anda. File Excel tidak dikirim ke server mana pun.<br>
         - Mode &ldquo;Admin&rdquo; di atas hanya kunci tampilan untuk demo, <b>bukan keamanan sesungguhnya</b> (kata sandinya bisa dilihat siapa saja yang membuka kode halaman ini). Untuk pemakaian sungguhan perlu pemeriksaan di server.
         <br>- Data tersimpan hanya di peramban (browser) ini saja. Jika dibuka di perangkat/peramban lain, data harus diunggah ulang.<br>
-        - Tidak ada data blok/field (kode, luas, tahun tanam per blok) pada file sumber, sehingga halaman &ldquo;Per Blok&rdquo; belum bisa dibuat. Granularitas yang tersedia adalah per Divisi.
+        - Tidak ada data blok/field (kode, luas, tahun tanam per blok) pada file sumber, sehingga halaman &ldquo;Per Divisi Detail&rdquo; dibuat sebagai pengganti sementara dengan granularitas Divisi (BBE01-BBE04), bukan per blok.<br>
+        - Excel sumber ini baru berisi data tahun berjalan (2026) saja, tidak ada sheet tahun-tahun sebelumnya, sehingga halaman &ldquo;Historis&rdquo; (perbandingan tahun ke tahun) belum bisa dibuat. Bisa ditambahkan nanti kalau file Daily Report tahun-tahun lalu sudah tersedia.<br>
+        - Halaman &ldquo;Produksi Bulanan&rdquo; dan &ldquo;Panen &amp; Rotasi&rdquo; adalah rancangan dan tampilan asli, dibuat terinspirasi dari konsep dashboard RPE milik estate lain, bukan salinan dari kode atau desainnya.
       </div>
     </section>
 
-    <footer class="src">Sumber: Daily Report Produksi BBE (REPORT DIV, REPORT KKPA, Rekap OU, KKPA, Hari Kerja &amp; BGT, Master) &middot; Dibuat untuk Area Pamukan I</footer>
+    <footer class="src">Sumber: Daily Report Produksi BBE (REPORT DIV, REPORT KKPA, Rekap OU, KKPA, Ha Act Bgt&amp;Fcast, Hari Kerja &amp; BGT, Master) &middot; Dibuat untuk Area Pamukan I &middot; Dashboard by Taufik Nur Hidayat</footer>
   </main>
 </div>
 
@@ -306,8 +347,117 @@ function sheetDateIndex(ws, dateCol, maxRow){
   for(let r=1;r<=maxRow;r++){ const d=excelDate(val(ws,r,dateCol)); if(d) idx[d.toDateString()] = r; }
   return idx;
 }
+function maxRowOf(ws){ return ws["!ref"] ? XLSX.utils.decode_range(ws["!ref"]).e.r+1 : 500; }
+
+// ---- tabel Harvesting Interval & Output/AKP/Rotasi (REPORT DIV) ----
+function findHarvestHeaders(ws, maxRow){
+  let intervalHeader=null, outputHeader=null;
+  for(let r=1;r<=maxRow;r++){
+    const b=(val(ws,r,2)||"").toString().trim();
+    const c=(val(ws,r,3)||"").toString().trim();
+    if(b==="Estate" && c && c.toUpperCase()!=="ACTUAL"){
+      if(c.toUpperCase().includes("HARVESTING INTERVAL")) intervalHeader=r;
+      else if(c.toUpperCase().includes("OUTPUT HARVESTER")) outputHeader=r;
+    }
+  }
+  return {intervalHeader, outputHeader};
+}
+function parseKeyedTable(ws, headerRow, nCols){
+  const rows=[]; let r=headerRow+3;
+  while(true){
+    const nama=(val(ws,r,2)||"").toString().trim();
+    if(!nama) break;
+    const vals=[]; for(let k=0;k<nCols;k++) vals.push(val(ws,r,3+k));
+    rows.push({nama, vals});
+    if(nama.toUpperCase()==="TOTAL") break;
+    r++; if(r-headerRow>40) break;
+  }
+  return rows;
+}
+// ---- Hectare Mature per Divisi, bulan berjalan (sheet "Ha Act,Bgt&Fcast") ----
+function findHaSectionRow(ws, label){
+  const maxR=60;
+  for(let r=1;r<=maxR;r++){ if((val(ws,r,2)||"").toString().trim()===label) return r; }
+  return null;
+}
+function parseHaAct(bulanIdx){
+  const ws = cellsOf("Ha Act,Bgt&Fcast"); if(!ws) return null;
+  const actTitle = findHaSectionRow(ws,"Hectare Mature");
+  const bgtTitle = findHaSectionRow(ws,"Hectare Mature Budget");
+  if(!actTitle) return null;
+  const divNames=["BBE01","BBE02","BBE03","BBE04"];
+  const out={};
+  divNames.forEach((nm,i)=>{
+    const rAct = actTitle+4+i, rBgt = bgtTitle ? bgtTitle+4+i : null;
+    out[nm] = {
+      haBulan: val(ws, rAct, 3+bulanIdx),
+      haYtd: val(ws, rAct, 15),
+      bgtBulan: rBgt ? val(ws, rBgt, 3+bulanIdx) : null,
+    };
+  });
+  return out;
+}
+// ---- HKE per bulan (sheet "Master") ----
+function parseMasterHke(){
+  const ws = cellsOf("Master"); if(!ws) return {};
+  const map={}; const maxR = maxRowOf(ws);
+  for(let r=1;r<=maxR;r++){
+    const mnum=val(ws,r,3), mname=val(ws,r,4), hke=val(ws,r,7);
+    if(typeof mnum==="number" && mnum>=1 && mnum<=12 && typeof mname==="string" && typeof hke==="number"){
+      map[mnum] = {nama:mname, hke};
+    }
+  }
+  return map;
+}
+// ---- agregasi produksi bulanan (Jan .. bulan laporan) ----
+function hitungBulanan(tgl){
+  const rekapWs=cellsOf("Rekap OU"), kkpaRawWs=cellsOf("KKPA"), hkWs=cellsOf("Hari Kerja & BGT");
+  const out=[];
+  if(!tgl || !rekapWs || !hkWs) return out;
+  const tahun=tgl.getFullYear(), bulanAkhir=tgl.getMonth();
+  const actByMonth={}, bgtByMonth={};
+  const maxR1=maxRowOf(rekapWs);
+  for(let r=2;r<=maxR1;r++){
+    const d=excelDate(val(rekapWs,r,2)); if(!d||d.getFullYear()!==tahun) continue;
+    const m=d.getMonth(); if(m>bulanAkhir) continue;
+    const crop=val(rekapWs,r,12); if(typeof crop==="number") actByMonth[m]=(actByMonth[m]||0)+crop/1000;
+  }
+  if(kkpaRawWs){
+    const maxR2=maxRowOf(kkpaRawWs);
+    for(let r=2;r<=maxR2;r++){
+      const d=excelDate(val(kkpaRawWs,r,2)); if(!d||d.getFullYear()!==tahun) continue;
+      const m=d.getMonth(); if(m>bulanAkhir) continue;
+      const crop=val(kkpaRawWs,r,12); if(typeof crop==="number") actByMonth[m]=(actByMonth[m]||0)+crop/1000;
+    }
+  }
+  const maxR3=maxRowOf(hkWs);
+  for(let r=10;r<=maxR3;r++){
+    const d=excelDate(val(hkWs,r,3)); if(!d||d.getFullYear()!==tahun) continue;
+    const m=d.getMonth(); if(m>bulanAkhir) continue;
+    const bE=val(hkWs,r,45), bL=val(hkWs,r,59), bP=val(hkWs,r,61);
+    let b=0; if(typeof bE==="number") b+=bE; if(typeof bL==="number") b+=bL; if(typeof bP==="number") b+=bP;
+    bgtByMonth[m]=(bgtByMonth[m]||0)+b;
+  }
+  const master = parseMasterHke();
+  for(let m=0;m<=bulanAkhir;m++){
+    out.push({bulan:m, nama:BLN_ID[m], aktual:actByMonth[m]||0, budget:bgtByMonth[m]||0, hke:(master[m+1]?master[m+1].hke:null)});
+  }
+  return out;
+}
+// ---- sisa HKE bulan berjalan ----
+function hitungSisaHkeBulan(tgl){
+  const hkWs=cellsOf("Hari Kerja & BGT"); if(!tgl||!hkWs) return null;
+  let sisa=0; const maxR=maxRowOf(hkWs);
+  for(let r=10;r<=maxR;r++){
+    const d=excelDate(val(hkWs,r,3)); if(!d) continue;
+    if(d.getFullYear()===tgl.getFullYear() && d.getMonth()===tgl.getMonth() && d>tgl){
+      const hk=val(hkWs,r,6); if(hk===1||hk==="1") sisa++;
+    }
+  }
+  return sisa;
+}
 function parseWorkbook(){
-  DATA = {tgl:null, divisi:[], kkpa:[], tren:[], hke:{sisa:null}, sheets:WB.SheetNames.slice(), warnings:[]};
+  DATA = {tgl:null, divisi:[], kkpa:[], tren:[], bulanan:[], panen:{interval:[],output:[]}, haAct:null, hke:{sisa:null,sisaBulan:null}, sheets:WB.SheetNames.slice(), warnings:[]};
   // ---- tanggal laporan ----
   const divWs = cellsOf("REPORT DIV");
   if(!divWs){ DATA.warnings.push("Sheet 'REPORT DIV' tidak ditemukan."); }
@@ -328,6 +478,19 @@ function parseWorkbook(){
     if(tabs[0]) DATA.kkpa.push({judul:"CROP PERFORMANCE BY ESTATE KKPA (MT)", ...tabs[0]});
     if(tabs[1]) DATA.kkpa.push({judul:"YPH PERFORMANCE BY ESTATE KKPA (MT/Ha)", ...tabs[1]});
   }
+  // ---- Harvesting Interval & Output/AKP/Rotasi (dari REPORT DIV) ----
+  if(divWs){
+    const hh = findHarvestHeaders(divWs, 60);
+    if(hh.intervalHeader) DATA.panen.interval = parseKeyedTable(divWs, hh.intervalHeader, 21);
+    else DATA.warnings.push("Tabel Harvesting Interval tidak ditemukan di REPORT DIV.");
+    if(hh.outputHeader) DATA.panen.output = parseKeyedTable(divWs, hh.outputHeader, 23);
+    else DATA.warnings.push("Tabel Output/AKP/Rotasi tidak ditemukan di REPORT DIV.");
+  }
+  // ---- Hectare Mature per Divisi bulan berjalan ----
+  if(tgl) DATA.haAct = parseHaAct(tgl.getMonth());
+  // ---- produksi bulanan (Jan s.d. bulan laporan) ----
+  DATA.bulanan = hitungBulanan(tgl);
+  DATA.hke.sisaBulan = hitungSisaHkeBulan(tgl);
   // ---- tren harian ----
   const rekapWs = cellsOf("Rekap OU"), kkpaRawWs = cellsOf("KKPA"), hkWs = cellsOf("Hari Kerja & BGT");
   if(tgl && rekapWs && hkWs){
@@ -381,7 +544,7 @@ function renderAll(){
     : `<span class="dot off"></span>Belum ada data - unggah file Excel untuk mulai`;
   document.getElementById("btnCsv").disabled = !ok;
   document.getElementById("btnPrint").disabled = !ok;
-  ["Dash","Divisi","Kkpa","Tren"].forEach(k=>{
+  ["Dash","Divisi","Bulanan","Kkpa","Perdivisi","Panen","Tren"].forEach(k=>{
     document.getElementById("empty"+k).style.display = ok ? "none" : "block";
     document.getElementById(k[0].toLowerCase()+k.slice(1)+"Body").style.display = ok ? "block" : "none";
   });
@@ -393,11 +556,14 @@ function renderActivePage(){
   const active = document.querySelector("nav.side a.active").dataset.page;
   if(active==="dashboard") renderDashboard();
   if(active==="divisi") renderDivisi();
+  if(active==="bulanan") renderBulanan();
   if(active==="kkpa") renderKkpa();
+  if(active==="perdivisi") renderPerDivisi();
+  if(active==="panen") renderPanen();
   if(active==="tren") renderTren();
 }
 
-let chartAch=null, chartDiv=null, chartKkpa1=null, chartKkpa2=null, chartTren=null;
+let chartAch=null, chartDiv=null, chartKkpa1=null, chartKkpa2=null, chartTren=null, chartBulanan=null, chartInterval=null;
 
 function statusGap(pct){
   if(pct==null) return {t:"Data N/A", c:"na"};
@@ -432,6 +598,127 @@ function renderDashboard(){
   const rank = est.map(r=>({nama:r.nama, ach:r.vals[16]})).sort((a,b)=>b.ach-a.ach);
   document.getElementById("rankBox").innerHTML = `<table><thead><tr><th>#</th><th style="text-align:left">Divisi</th><th>Capaian YTD</th></tr></thead><tbody>`+
     rank.map((r,i)=>`<tr><td>${i+1}</td><td style="text-align:left">${r.nama}</td><td>${pct1(r.ach)}</td></tr>`).join("")+`</tbody></table>`;
+  // ---- panel Target Akhir Bulan ----
+  const bl = DATA.bulanan[DATA.bulanan.length-1]; // bulan berjalan
+  const box = document.getElementById("targetBulanBox");
+  if(bl && bl.budget>0){
+    const pctBulan = bl.aktual/bl.budget;
+    const sisaTon = Math.max(bl.budget-bl.aktual,0);
+    const sisaHke = DATA.hke.sisaBulan;
+    const tgtHarian = (sisaHke && sisaHke>0) ? sisaTon/sisaHke : null;
+    box.innerHTML = `
+      <div style="margin-bottom:10px"><span class="label" style="font-size:11.5px;color:var(--abu);font-weight:600">BULAN ${bl.nama.toUpperCase()}</span></div>
+      <div style="background:#eef6ec;border-radius:8px;height:10px;overflow:hidden;margin-bottom:6px">
+        <div style="background:${pctBulan>=1?'#1F6B3C':(pctBulan>=0.85?'#8CC63F':'#D9534F')};height:100%;width:${Math.min(pctBulan*100,100)}%"></div>
+      </div>
+      <div style="font-size:12.5px;color:var(--abu);margin-bottom:12px">Realisasi ${fmt0(bl.aktual)} / Budget ${fmt0(bl.budget)} Ton &middot; ${pct1(pctBulan)}</div>
+      <table style="font-size:12.5px"><tbody>
+        <tr><td style="text-align:left">Sisa program bulan ini</td><td>${fmt0(sisaTon)} Ton</td></tr>
+        <tr><td style="text-align:left">Sisa HKE bulan ini</td><td>${sisaHke??"-"}</td></tr>
+        <tr><td style="text-align:left"><b>Target harian sisa bulan</b></td><td><b>${tgtHarian!=null?fmt0(tgtHarian)+" Ton/hari":"-"}</b></td></tr>
+      </tbody></table>`;
+  } else {
+    box.innerHTML = `<div class="empty" style="padding:20px 10px"><b>Belum bisa dihitung</b>Data budget harian bulan ini belum lengkap.</div>`;
+  }
+  // ---- callout divisi paling tertinggal (MTD Act vs Bgt) ----
+  const mtd = est.map(r=>({nama:r.nama, gap:r.vals[8]})).sort((a,b)=>a.gap-b.gap);
+  const worst = mtd[0];
+  document.getElementById("tertinggalBox").innerHTML = worst ? (
+    worst.gap < 0
+      ? `Divisi <b>${worst.nama}</b> paling tertinggal bulan ini, realisasi MTD <b style="color:var(--merah)">${pct1(worst.gap)}</b> dari budget. Perlu perhatian supaya tidak menyeret capaian BBE akhir bulan.`
+      : `Semua divisi sudah mencapai budget MTD. Divisi terendah: <b>${worst.nama}</b> (${pct1(worst.gap)}).`
+  ) : "-";
+}
+
+function renderBulanan(){
+  const data = DATA.bulanan;
+  if(!data.length){ document.getElementById("tblBulanan").innerHTML=""; if(chartBulanan) chartBulanan.destroy(); return; }
+  const labels = data.map(d=>d.nama);
+  if(chartBulanan) chartBulanan.destroy();
+  chartBulanan = new Chart(document.getElementById("chartBulanan"), {type:"bar",
+    data:{labels, datasets:[
+      {label:"Aktual", data:data.map(d=>d.aktual), backgroundColor:"#1F6B3C"},
+      {label:"Budget", data:data.map(d=>d.budget), backgroundColor:"#F2A900"},
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:"bottom"}}}});
+  let head = `<tr><th>Bulan</th><th>Aktual (Ton)</th><th>Budget (Ton)</th><th>GAP (Ton)</th><th>GAP (%)</th><th>HKE</th><th>Ton/HKE</th></tr>`;
+  let body = data.map(d=>{
+    const gap = d.aktual-d.budget, gapPct = d.budget? d.aktual/d.budget-1 : null;
+    const tonHke = d.hke? d.aktual/d.hke : null;
+    return `<tr><td style="text-align:left">${d.nama}</td><td>${fmt0(d.aktual)}</td><td>${fmt0(d.budget)}</td>
+      <td style="color:${gap<0?'var(--merah)':'var(--hijau)'}">${fmt0(gap)}</td><td style="color:${gapPct<0?'var(--merah)':'var(--hijau)'}">${gapPct!=null?pct1(gapPct):"-"}</td>
+      <td>${d.hke??"-"}</td><td>${tonHke!=null?fmt0(tonHke):"-"}</td></tr>`;
+  }).join("");
+  document.getElementById("tblBulanan").innerHTML = `<thead>${head}</thead><tbody>${body}</tbody>`;
+  currentCsv = [["Bulan","Aktual","Budget","GAP","GAP %","HKE","Ton/HKE"]].concat(
+    data.map(d=>[d.nama, d.aktual, d.budget, d.aktual-d.budget, d.budget?(d.aktual/d.budget-1):"", d.hke??"", d.hke?d.aktual/d.hke:""]));
+}
+
+function renderPerDivisi(){
+  const t1 = DATA.divisi[0], t3out = DATA.panen.output;
+  if(!t1){ return; }
+  const est = t1.rows.filter(r=>r.nama.toUpperCase()!=="TOTAL");
+  const bulanIdx = DATA.tgl.getMonth();
+  const rows = est.map(r=>{
+    const ha = DATA.haAct && DATA.haAct[r.nama] ? DATA.haAct[r.nama] : {};
+    const out = t3out.find(o=>o.nama===r.nama) || {vals:[]};
+    const actYtd = r.vals[10], bgtYtd = r.vals[11], gap = actYtd-bgtYtd, gapPct = bgtYtd? actYtd/bgtYtd-1 : null;
+    const akpYtd = out.vals[8], outputYtd = out.vals[2];
+    const st = statusGap(r.vals[16]);
+    return {nama:r.nama, ha:ha.haBulan, actYtd, bgtYtd, gap, gapPct, akpYtd, outputYtd, st};
+  });
+  const cards = [
+    {label:"Divisi Tercapai Budget", val: rows.filter(r=>r.gap>=0).length, sub:"dari "+rows.length+" divisi"},
+    {label:"Divisi Di Bawah Budget", val: rows.filter(r=>r.gap<0).length, sub:"perlu perhatian"},
+    {label:"Luas Mature Total", val: fmt0(rows.reduce((s,r)=>s+(r.ha||0),0))+" Ha", sub:"bulan "+BLN_ID[bulanIdx]},
+  ];
+  document.getElementById("kpiPerdivisi").innerHTML = cards.map(c=>`<div class="card kpi"><div class="label">${c.label}</div><div class="val">${c.val}</div><div class="sub">${c.sub}</div></div>`).join("");
+  let head = `<tr><th>Divisi</th><th>Luas Mature (Ha)</th><th>Aktual YTD (Ton)</th><th>Budget YTD (Ton)</th><th>GAP (Ton)</th><th>GAP (%)</th><th>AKP YTD</th><th>Output YTD</th><th>Status</th></tr>`;
+  let body = rows.map(r=>`<tr><td style="text-align:left">${r.nama}</td><td>${r.ha!=null?fmt2(r.ha):"-"}</td><td>${fmt0(r.actYtd)}</td><td>${fmt0(r.bgtYtd)}</td>
+    <td style="color:${r.gap<0?'var(--merah)':'var(--hijau)'}">${fmt0(r.gap)}</td><td style="color:${r.gap<0?'var(--merah)':'var(--hijau)'}">${r.gapPct!=null?pct1(r.gapPct):"-"}</td>
+    <td>${r.akpYtd!=null?pct1(r.akpYtd):"-"}</td><td>${r.outputYtd!=null?fmt2(r.outputYtd):"-"}</td>
+    <td style="text-align:left"><span class="badge ${r.st.c}">${r.st.t}</span></td></tr>`).join("");
+  document.getElementById("tblPerdivisi").innerHTML = `<thead>${head}</thead><tbody>${body}</tbody>`;
+  currentCsv = [["Divisi","Luas Mature (Ha)","Aktual YTD","Budget YTD","GAP","GAP %","AKP YTD","Output YTD","Status"]].concat(
+    rows.map(r=>[r.nama, r.ha??"", r.actYtd, r.bgtYtd, r.gap, r.gapPct??"", r.akpYtd??"", r.outputYtd??"", r.st.t]));
+}
+
+function renderPanen(){
+  const interval = DATA.panen.interval, output = DATA.panen.output;
+  if(!interval.length || !output.length) return;
+  const estI = interval.filter(r=>r.nama.toUpperCase()!=="TOTAL");
+  const estO = output.filter(r=>r.nama.toUpperCase()!=="TOTAL");
+  const totO = output.find(r=>r.nama.toUpperCase()==="TOTAL") || {vals:[]};
+  const totI = interval.find(r=>r.nama.toUpperCase()==="TOTAL") || {vals:[]};
+  const cards = [
+    {label:"Output Harvester YTD", val: fmt2(totO.vals[2]), sub:"Ton/HK"},
+    {label:"AKP YTD", val: pct1(totO.vals[8]), sub:"Angka Kerapatan Panen"},
+    {label:"Ha Cover YTD", val: fmt2(totI.vals[20]), sub:"Ha/HK"},
+    {label:"Harvesting Round Ach (%)", val: pct1(totO.vals[17]), sub:"Target "+fmt0(totO.vals[16])+" round/thn"},
+  ];
+  document.getElementById("kpiPanen").innerHTML = cards.map(c=>`<div class="card kpi"><div class="label">${c.label}</div><div class="val">${c.val}</div><div class="sub">${c.sub}</div></div>`).join("");
+  // interval YTD: kolom 10-14 (>9,10-12,13-16,>16,Total) sebagai persen dari Total
+  const labels = estI.map(r=>r.nama);
+  const pct = (arr,i)=> arr.vals[14] ? (arr.vals[10+i]/arr.vals[14])*100 : 0;
+  if(chartInterval) chartInterval.destroy();
+  chartInterval = new Chart(document.getElementById("chartInterval"), {type:"bar",
+    data:{labels, datasets:[
+      {label:"<=9 hari", data:estI.map(r=>pct(r,0)), backgroundColor:"#1F6B3C"},
+      {label:"10-12 hari", data:estI.map(r=>pct(r,1)), backgroundColor:"#8CC63F"},
+      {label:"13-16 hari", data:estI.map(r=>pct(r,2)), backgroundColor:"#F2B705"},
+      {label:">16 hari", data:estI.map(r=>pct(r,3)), backgroundColor:"#D9534F"},
+    ]},
+    options:{indexAxis:"y",responsive:true,maintainAspectRatio:false,plugins:{legend:{position:"bottom"}},
+      scales:{x:{stacked:true,max:100,ticks:{callback:v=>v+"%"}},y:{stacked:true}}}});
+  let head = `<tr><th>Divisi</th><th>AKP YTD</th><th>Output YTD</th><th>Ha Cover YTD</th><th>Round YTD</th><th>% Kehadiran</th></tr>`;
+  let body = estO.map(r=>{
+    const iRow = estI.find(x=>x.nama===r.nama) || {vals:[]};
+    return `<tr><td style="text-align:left">${r.nama}</td><td>${r.vals[8]!=null?pct1(r.vals[8]):"-"}</td><td>${fmt2(r.vals[2])}</td>
+      <td>${fmt2(iRow.vals[20])}</td><td>${fmt2(r.vals[15])}</td><td>${r.vals[20]!=null?pct1(r.vals[20]):"-"}</td></tr>`;
+  }).join("");
+  document.getElementById("tblPanen").innerHTML = `<thead>${head}</thead><tbody>${body}</tbody>`;
+  currentCsv = [["Divisi","AKP YTD","Output YTD","Ha Cover YTD","Round YTD","% Kehadiran"]].concat(
+    estO.map(r=>{ const iRow=estI.find(x=>x.nama===r.nama)||{vals:[]}; return [r.nama, r.vals[8]??"", r.vals[2]??"", iRow.vals[20]??"", r.vals[15]??"", r.vals[20]??""]; }));
 }
 
 function tableHtml(tab, periode){
