@@ -18,7 +18,7 @@
 *{box-sizing:border-box;}
 body{margin:0;font-family:"Segoe UI",Arial,sans-serif;background:var(--bg);color:var(--teks);}
 .shell{display:flex;min-height:100vh;}
-nav.side{width:230px;background:var(--hijau);color:#fff;flex-shrink:0;padding:18px 0;display:flex;flex-direction:column;}
+nav.side{width:230px;background:var(--hijau);color:#fff;flex-shrink:0;padding:18px 0;display:flex;flex-direction:column;position:sticky;top:0;height:100vh;overflow-y:auto;}
 nav.side .brand{padding:0 20px 18px;border-bottom:1px solid rgba(255,255,255,.15);margin-bottom:10px;}
 nav.side .brand b{font-size:17px;display:block;}
 nav.side .brand span{font-size:11px;opacity:.8;}
@@ -55,7 +55,8 @@ button.btn:disabled{opacity:.45;cursor:not-allowed;}
 table{width:100%;border-collapse:collapse;font-size:12.6px;}
 th,td{padding:6px 8px;border-bottom:1px solid var(--garis);text-align:right;white-space:nowrap;}
 th{background:var(--hijau-muda);color:#143d17;position:sticky;top:0;}
-td:first-child,th:first-child{text-align:left;position:sticky;left:0;background:inherit;}
+td:first-child,th:first-child{text-align:left;position:sticky;left:0;}
+td:first-child{background-color:var(--kartu);}
 tr:nth-child(even) td{background:#fafdf8;}
 tr.total td{background:#FFF7D6!important;font-weight:700;}
 .tablewrap{overflow:auto;max-height:420px;border:1px solid var(--garis);border-radius:10px;}
@@ -83,14 +84,14 @@ footer.src{font-size:11px;color:var(--abu);padding:14px 22px;}
 @media (max-width:760px){
   .shell{flex-direction:column;}
   .grid2a,.grid2b{grid-template-columns:1fr!important;}
-  nav.side{width:100%;display:flex;flex-direction:row;overflow-x:auto;padding:10px;}
+  nav.side{width:100%;display:flex;flex-direction:row;overflow-x:auto;overflow-y:visible;padding:10px;position:static;height:auto;}
   nav.side .brand{display:none;}
   nav.side a{border-left:none;border-bottom:3px solid transparent;flex-shrink:0;white-space:nowrap;}
   nav.side a.active{border-bottom-color:var(--kuning);}
   nav.side > div[style]{display:none;}
   .grid.kpi{grid-template-columns:1fr 1fr;}
   header .row{flex-wrap:wrap;}
-  header.top{position:static;padding:10px 14px;gap:8px;}
+  header.top{padding:10px 14px;gap:8px;}
   header.top h1{font-size:15.5px;}
   .status{font-size:11px;}
   .btnrow{gap:6px;}
