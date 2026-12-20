@@ -80,11 +80,17 @@ footer.src{font-size:11px;color:var(--abu);padding:14px 22px;}
 @media (max-width:760px){
   .shell{flex-direction:column;}
   .grid2a,.grid2b{grid-template-columns:1fr!important;}
-  nav.side{width:100%;display:flex;overflow-x:auto;padding:10px;}
+  nav.side{width:100%;display:flex;flex-direction:row;overflow-x:auto;padding:10px;}
   nav.side .brand{display:none;}
-  nav.side a{border-left:none;border-bottom:3px solid transparent;flex-shrink:0;}
+  nav.side a{border-left:none;border-bottom:3px solid transparent;flex-shrink:0;white-space:nowrap;}
   nav.side a.active{border-bottom-color:var(--kuning);}
   nav.side > div[style]{display:none;}
+  .grid.kpi{grid-template-columns:1fr 1fr;}
+  header .row{flex-wrap:wrap;}
+  .card:has(.tablewrap) > h3::after{content:" (geser ke kanan untuk lihat kolom lainnya →)";font-weight:400;font-size:11px;color:var(--abu);}
+}
+@media (max-width:420px){
+  .grid.kpi{grid-template-columns:1fr;}
 }
 </style>
 </head>
