@@ -2,8 +2,11 @@
 <html lang="id">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Monitoring Produksi BBE - Bebunga Estate</title>
+<link rel="manifest" href="./manifest.json">
+<meta name="theme-color" content="#1B5E20">
+<link rel="apple-touch-icon" href="./icon-192.png">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
 <style>
@@ -87,10 +90,17 @@ footer.src{font-size:11px;color:var(--abu);padding:14px 22px;}
   nav.side > div[style]{display:none;}
   .grid.kpi{grid-template-columns:1fr 1fr;}
   header .row{flex-wrap:wrap;}
+  header.top{position:static;padding:10px 14px;gap:8px;}
+  header.top h1{font-size:15.5px;}
+  .status{font-size:11px;}
+  .btnrow{gap:6px;}
+  .btnrow .btn{font-size:11.5px;padding:7px 9px;}
   .card:has(.tablewrap) > h3::after{content:" (geser ke kanan untuk lihat kolom lainnya →)";font-weight:400;font-size:11px;color:var(--abu);}
 }
 @media (max-width:420px){
   .grid.kpi{grid-template-columns:1fr;}
+  header.top h1{font-size:14px;}
+  .status{font-size:10.5px;}
 }
 </style>
 </head>
@@ -118,8 +128,8 @@ footer.src{font-size:11px;color:var(--abu);padding:14px 22px;}
         <button class="btn" id="btnRefresh" style="display:none">&#8635; Refresh Data</button>
         <button class="btn" id="btnLock">&#128274; Admin</button>
         <button class="btn solid" id="btnUpload" disabled title="Masuk sebagai Admin dahulu">&#8593; Update Excel</button>
-        <button class="btn" id="btnCsv" disabled>&#8595; Unduh CSV</button>
         <button class="btn" id="btnPrint" disabled>&#128438; Cetak / PDF</button>
+        <button class="btn" id="btnInstall" style="display:none">&#11014; Instal Aplikasi</button>
       </div>
       <input type="file" id="fileInput" accept=".xlsx" style="display:none">
     </header>
@@ -463,12 +473,12 @@ function findHaSectionRow(ws, label){
   for(let r=1;r<=maxR;r++){ if((val(ws,r,2)||"").toString().trim()===label) return r; }
   return null;
 }
-function parseHaAct(bulanIdx){
+function parseHaAct(bulanIdx, divNames){
   const ws = cellsOf("Ha Act,Bgt&Fcast"); if(!ws) return null;
   const actTitle = findHaSectionRow(ws,"Hectare Mature");
   const bgtTitle = findHaSectionRow(ws,"Hectare Mature Budget");
   if(!actTitle) return null;
-  const divNames=["BBE01","BBE02","BBE03","BBE04"];
+  if(!divNames || !divNames.length) return null;
   const out={};
   divNames.forEach((nm,i)=>{
     const rAct = actTitle+4+i, rBgt = bgtTitle ? bgtTitle+4+i : null;
@@ -618,7 +628,10 @@ function parseWorkbook(){
     else DATA.warnings.push("Tabel Output/AKP/Rotasi tidak ditemukan di REPORT DIV.");
   }
   // ---- Hectare Mature per Divisi bulan berjalan ----
-  if(tgl) DATA.haAct = parseHaAct(tgl.getMonth());
+  // Nama divisi diambil dinamis dari REPORT DIV (urutan sama dengan baris I, II, III... di sheet Ha Act,Bgt&Fcast),
+  // supaya tidak terikat ke estate tertentu (BBE/BTE/SCE/dst) atau ke jumlah divisi tertentu.
+  const divNamesForHa = DATA.divisi[0] ? DATA.divisi[0].rows.filter(r=>r.nama.toUpperCase()!=="TOTAL").map(r=>r.nama) : [];
+  if(tgl) DATA.haAct = parseHaAct(tgl.getMonth(), divNamesForHa);
   // ---- produksi bulanan (Jan s.d. bulan laporan) ----
   DATA.bulanan = hitungBulanan(tgl);
   DATA.hke.sisaBulan = hitungSisaHkeBulan(tgl);
@@ -651,7 +664,6 @@ function renderAll(){
   document.getElementById("statusline").innerHTML = ok
     ? `<span class="dot on"></span>Data s.d. <b>${DATA.tgl.getDate()} ${BLN_ID[DATA.tgl.getMonth()]} ${DATA.tgl.getFullYear()}</b> &middot; Sisa HKE tahun ini: <b>${DATA.hke.sisa ?? "-"}</b>${syncBadge}`
     : `<span class="dot off"></span>Belum ada data - unggah file Excel untuk mulai`;
-  document.getElementById("btnCsv").disabled = !ok;
   document.getElementById("btnPrint").disabled = !ok;
   document.getElementById("btnRefresh").style.display = CONFIG.syncUrl ? "inline-block" : "none";
   document.getElementById("btnUpload").title = autoSyncActive ? "Mode sinkron otomatis aktif - upload manual tetap bisa dipakai sebagai cadangan" : (isAdmin?"":"Masuk sebagai Admin dahulu");
@@ -785,7 +797,11 @@ function renderPerDivisi(){
   const cards = [
     {label:"Divisi Tercapai Budget", val: rows.filter(r=>r.gap>=0).length, sub:"dari "+rows.length+" divisi"},
     {label:"Divisi Di Bawah Budget", val: rows.filter(r=>r.gap<0).length, sub:"perlu perhatian"},
-    {label:"Luas Mature Total", val: fmt0(rows.reduce((s,r)=>s+(r.ha||0),0))+" Ha", sub:"bulan "+BLN_ID[bulanIdx]},
+    (()=>{ const adaHa = rows.some(r=>r.ha!=null);
+      return adaHa
+        ? {label:"Luas Mature Total", val: fmt0(rows.reduce((s,r)=>s+(r.ha||0),0))+" Ha", sub:"bulan "+BLN_ID[bulanIdx]}
+        : {label:"Luas Mature Total", val: "-", sub:"Data bulan "+BLN_ID[bulanIdx]+" belum diisi di Excel"};
+    })(),
   ];
   document.getElementById("kpiPerdivisi").innerHTML = cards.map(c=>`<div class="card kpi"><div class="label">${c.label}</div><div class="val">${c.val}</div><div class="sub">${c.sub}</div></div>`).join("");
   let head = `<tr><th>Divisi</th><th>Luas Mature (Ha)</th><th>Aktual YTD (Ton)</th><th>Budget YTD (Ton)</th><th>GAP (Ton)</th><th>GAP (%)</th><th>AKP YTD</th><th>Output YTD</th><th>Status</th></tr>`;
@@ -981,19 +997,28 @@ function renderSumber(){
   box.innerHTML = html;
 }
 
-// ---------- unduh CSV & cetak ----------
-document.getElementById("btnCsv").onclick = ()=>{
-  if(!currentCsv.length){
-    const active = document.querySelector("nav.side a.active").dataset.page;
-    alert("Buka halaman Produksi per Divisi atau KKPA dahulu untuk memilih tabel yang akan diunduh.");
-    return;
-  }
-  const csv = currentCsv.map(row=>row.map(v=> typeof v==="number" ? v.toString().replace(".",",") : `"${v}"`).join(";")).join("\n");
-  const blob = new Blob(["\ufeff"+csv], {type:"text/csv;charset=utf-8;"});
-  const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
-  a.download = "tabel_bbe_"+(DATA.tgl?DATA.tgl.toISOString().slice(0,10):"data")+".csv"; a.click();
-};
+// ---------- cetak ----------
 document.getElementById("btnPrint").onclick = ()=> window.print();
+
+// ---------- instal aplikasi (PWA) ----------
+let installEvt;
+window.addEventListener("beforeinstallprompt", e=>{
+  e.preventDefault();
+  installEvt = e;
+  document.getElementById("btnInstall").style.display = "inline-block";
+});
+document.getElementById("btnInstall").onclick = async ()=>{
+  if(!installEvt) return;
+  await installEvt.prompt();
+  installEvt = null;
+  document.getElementById("btnInstall").style.display = "none";
+};
+window.addEventListener("appinstalled", ()=>{
+  document.getElementById("btnInstall").style.display = "none";
+});
+if("serviceWorker" in navigator && location.protocol.startsWith("http") && document.querySelector('link[rel="manifest"]')){
+  navigator.serviceWorker.register("./sw.js").catch(()=>{});
+}
 </script>
 </body>
 </html>
