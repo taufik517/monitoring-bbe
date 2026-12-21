@@ -148,7 +148,7 @@ footer.src{font-size:11px;color:var(--abu);padding:14px 22px;}
         </div>
         <div class="grid grid2a" style="margin-top:14px">
           <div class="card"><h3>Ranking Pencapaian YTD</h3><div id="rankBox"></div></div>
-          <div class="card"><h3>Perhatian</h3><div id="tertinggalBox" style="font-size:13px;line-height:1.7"></div></div>
+          <div class="card"><h3>Analisa 3M &amp; Action Plan</h3><div id="tertinggalBox" style="font-size:13px;line-height:1.7"></div></div>
         </div>
       </div>
     </section>
@@ -748,14 +748,55 @@ function renderDashboard(){
   } else {
     box.innerHTML = `<div class="empty" style="padding:20px 10px"><b>Belum bisa dihitung</b>Data budget harian bulan ini belum lengkap.</div>`;
   }
-  // ---- callout divisi paling tertinggal (MTD Act vs Bgt) ----
+  // ---- divisi paling tertinggal (MTD Act vs Bgt) ----
   const mtd = est.map(r=>({nama:r.nama, actMtd:r.vals[5], bgtMtd:r.vals[6], gap:r.vals[8]})).sort((a,b)=>a.gap-b.gap);
   const worst = mtd[0];
-  document.getElementById("tertinggalBox").innerHTML = worst ? (
-    worst.gap < 0
-      ? `Divisi <b>${worst.nama}</b> paling tertinggal bulan ini: realisasi MTD <b>${fmt0(worst.actMtd)} Ton</b> dari budget <b>${fmt0(worst.bgtMtd)} Ton</b> (selisih <b style="color:var(--merah)">${fmt0(worst.actMtd-worst.bgtMtd)} Ton</b>, ${pct1(worst.gap)}). Perlu perhatian supaya tidak menyeret capaian BBE akhir bulan.`
+  // ---- Analisa 3M (Man, Machine, Method) & Action Plan ----
+  // Dihitung otomatis dari data yang sudah ada di laporan (kehadiran tenaga panen & interval rotasi panen
+  // dari sheet REPORT DIV). Ini BUKAN analisa AI/manusia, murni ambang batas dari angka yang tersedia -
+  // dipakai sebagai pemicu diskusi dengan asisten divisi, bukan kesimpulan final.
+  const estO3m = (DATA.panen.output||[]).filter(r=>r.nama.toUpperCase()!=="TOTAL");
+  const estI3m = (DATA.panen.interval||[]).filter(r=>r.nama.toUpperCase()!=="TOTAL");
+  const oRow = worst ? estO3m.find(r=>r.nama===worst.nama) : null;
+  const iRow = worst ? estI3m.find(r=>r.nama===worst.nama) : null;
+  const kehadiran = oRow ? oRow.vals[20] : null; // fraksi 0-1
+  const rotasiMolor = (iRow && iRow.vals[14]) ? ((iRow.vals[12]||0)+(iRow.vals[13]||0))/iRow.vals[14] : null; // porsi rotasi >12 hari
+
+  let manTxt, methodTxt, planParts = [];
+  if(kehadiran!=null){
+    manTxt = kehadiran < 0.9
+      ? `Kehadiran tenaga panen <b style="color:var(--merah)">${pct1(kehadiran)}</b> &ndash; di bawah 90%, berpotensi ikut menekan capaian.`
+      : `Kehadiran tenaga panen <b>${pct1(kehadiran)}</b> &ndash; masih normal, kemungkinan bukan faktor utama.`;
+    if(kehadiran < 0.9) planParts.push(`cek kehadiran &amp; penempatan tenaga panen di divisi ${worst?worst.nama:"-"}`);
+  } else manTxt = "Data kehadiran tenaga panen belum tersedia di laporan ini.";
+
+  if(rotasiMolor!=null){
+    methodTxt = rotasiMolor > 0.3
+      ? `Rotasi panen &gt;12 hari mencapai <b style="color:var(--merah)">${pct1(rotasiMolor)}</b> dari total ancak &ndash; rotasi molor, berisiko buah lewat matang (restan) sehingga output turun.`
+      : `Rotasi panen &gt;12 hari hanya <b>${pct1(rotasiMolor)}</b> dari total ancak &ndash; masih terkendali.`;
+    if(rotasiMolor > 0.3) planParts.push(`percepat rotasi/ancak panen di divisi ${worst?worst.nama:"-"} agar kembali ke siklus ideal (&le;12 hari)`);
+  } else methodTxt = "Data interval rotasi panen belum tersedia di laporan ini.";
+
+  const machineTxt = "Tidak ada data alat/unit panen pada laporan produksi ini &ndash; cek laporan pemeliharaan alat secara terpisah bila capaian tetap rendah.";
+
+  const actionTxt = planParts.length
+    ? "<b>Action plan:</b> " + planParts.map(s=>s.charAt(0).toUpperCase()+s.slice(1)).join("; ") + "."
+    : "<b>Action plan:</b> Capaian di bawah budget belum terindikasi dari kehadiran/rotasi pada data ini &ndash; koordinasikan dengan asisten divisi untuk verifikasi lapangan.";
+
+  document.getElementById("tertinggalBox").innerHTML = worst ? `
+    <div style="margin-bottom:10px">${
+      worst.gap < 0
+      ? `Divisi <b>${worst.nama}</b> paling tertinggal bulan ini: realisasi MTD <b>${fmt0(worst.actMtd)} Ton</b> dari budget <b>${fmt0(worst.bgtMtd)} Ton</b> (selisih <b style="color:var(--merah)">${fmt0(worst.actMtd-worst.bgtMtd)} Ton</b>, ${pct1(worst.gap)}).`
       : `Semua divisi sudah mencapai budget MTD. Divisi terendah: <b>${worst.nama}</b>, realisasi <b>${fmt0(worst.actMtd)}</b> / budget <b>${fmt0(worst.bgtMtd)} Ton</b> (${pct1(worst.gap)}).`
-  ) : "-";
+    }</div>
+    <table style="font-size:12.5px;width:100%"><tbody>
+      <tr><td style="text-align:left;width:78px;vertical-align:top;white-space:nowrap">Man</td><td style="text-align:left">${manTxt}</td></tr>
+      <tr><td style="text-align:left;vertical-align:top;white-space:nowrap">Machine</td><td style="text-align:left">${machineTxt}</td></tr>
+      <tr><td style="text-align:left;vertical-align:top;white-space:nowrap">Method</td><td style="text-align:left">${methodTxt}</td></tr>
+    </tbody></table>
+    <div style="margin-top:10px;padding-top:10px;border-top:1px dashed var(--garis)">${actionTxt}</div>
+    <div style="margin-top:8px;font-size:11px;color:var(--abu)">*Analisa otomatis dari data kehadiran &amp; rotasi panen di laporan ini, bukan hasil AI &ndash; gunakan sebagai pemicu diskusi, bukan kesimpulan akhir.</div>
+  ` : "-";
 }
 
 function renderBulanan(){
