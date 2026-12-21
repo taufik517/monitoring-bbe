@@ -114,7 +114,6 @@ footer.src{font-size:11px;color:var(--abu);padding:14px 22px;}
     <a data-page="bulanan"><span class="ic">&#128197;</span> Produksi Bulanan</a>
     <a data-page="kkpa"><span class="ic">&#9673;</span> KKPA</a>
     <a data-page="perdivisi"><span class="ic">&#9873;</span> Per Divisi Detail</a>
-    <a data-page="perfield"><span class="ic">&#128269;</span> Per Field (TM Muda)</a>
     <a data-page="panen"><span class="ic">&#9986;</span> Panen &amp; Rotasi</a>
     <a data-page="tren"><span class="ic">&#9776;</span> Tren Harian</a>
     <a data-page="sumber"><span class="ic">&#9881;</span> Data &amp; Sumber</a>
@@ -197,30 +196,6 @@ footer.src{font-size:11px;color:var(--abu);padding:14px 22px;}
       </div>
     </section>
 
-    <section class="page" id="page-perfield">
-      <div class="note">Sumber: file Excel terpisah <b>&ldquo;Daily Report TM Muda (YPH) By Field&rdquo;</b> dari Admin AC (data SAP) &ndash; berbeda dari file Daily Report Produksi harian di atas. Admin aplikasi (bukan admin tanaman) yang mengunggah file ini di sini setiap ada versi terbaru.</div>
-      <div class="toolbar">
-        <button class="btn solid" id="btnUploadField" disabled title="Masuk sebagai Admin dahulu">&#8593; Update Excel Per Field</button>
-        <input type="file" id="fileInputField" accept=".xlsx" style="display:none">
-        <span class="status" id="statuslineField"></span>
-      </div>
-      <div id="emptyPerfield" class="empty"><b>Belum ada data</b>Klik &ldquo;Admin&rdquo; lalu &ldquo;Update Excel Per Field&rdquo; untuk mengunggah file Daily Report TM Muda (YPH) By Field (.xlsx).</div>
-      <div id="perfieldBody" style="display:none">
-        <div class="grid kpi" style="margin-bottom:16px" id="kpiPerfield"></div>
-        <div class="toolbar">
-          <label>Divisi:</label>
-          <select id="selFieldDiv"><option value="">Semua Divisi</option></select>
-          <label>Urutkan:</label>
-          <select id="selFieldSort">
-            <option value="worst">Variance MTD Terburuk</option>
-            <option value="best">Variance MTD Terbaik</option>
-            <option value="nama">Nama Field (A-Z)</option>
-          </select>
-        </div>
-        <div class="card"><h3>Detail Produksi &amp; YPH per Field</h3><div class="tablewrap"><table id="tblPerfield"></table></div></div>
-      </div>
-    </section>
-
     <section class="page" id="page-panen">
       <div id="emptyPanen" class="empty"><b>Belum ada data</b>Unggah file Excel terlebih dulu.</div>
       <div id="panenBody" style="display:none">
@@ -266,8 +241,7 @@ footer.src{font-size:11px;color:var(--abu);padding:14px 22px;}
         <br>- Data hasil upload manual tersimpan hanya di peramban (browser) itu saja. Jika dibuka di perangkat/peramban lain tanpa sinkron otomatis aktif, data harus diunggah ulang.<br>
         - Tidak ada data blok/field (kode, luas, tahun tanam per blok) pada file sumber, sehingga halaman &ldquo;Per Divisi Detail&rdquo; dibuat sebagai pengganti sementara dengan granularitas Divisi (BBE01-BBE04), bukan per blok.<br>
         - Excel sumber ini baru berisi data tahun berjalan (2026) saja, tidak ada sheet tahun-tahun sebelumnya, sehingga halaman &ldquo;Historis&rdquo; (perbandingan tahun ke tahun) belum bisa dibuat. Bisa ditambahkan nanti kalau file Daily Report tahun-tahun lalu sudah tersedia.<br>
-        - Halaman &ldquo;Produksi Bulanan&rdquo; dan &ldquo;Panen &amp; Rotasi&rdquo; adalah rancangan dan tampilan asli, dibuat terinspirasi dari konsep dashboard RPE milik estate lain, bukan salinan dari kode atau desainnya.<br>
-        - Halaman &ldquo;Per Field (TM Muda)&rdquo; memakai file Excel yang BERBEDA (dari Admin AC, bersumber SAP), diunggah manual secara terpisah di halaman itu sendiri &ndash; belum tersambung ke sinkron otomatis Google Drive seperti data produksi utama.
+        - Halaman &ldquo;Produksi Bulanan&rdquo; dan &ldquo;Panen &amp; Rotasi&rdquo; adalah rancangan dan tampilan asli, dibuat terinspirasi dari konsep dashboard RPE milik estate lain, bukan salinan dari kode atau desainnya.
       </div>
     </section>
 
@@ -288,9 +262,6 @@ footer.src{font-size:11px;color:var(--abu);padding:14px 22px;}
 const ADMIN_PASS = "bbe2026"; // demo saja -- lihat catatan di halaman "Data & Sumber"
 let WB = null, DATA = null, isAdmin = false;
 let currentCsv = [];
-// Data "Per Field (TM Muda)" berasal dari file Excel TERPISAH (Daily Report TM Muda (YPH) By Field,
-// dari Admin AC/SAP) - disimpan di localStorage key berbeda, tidak menyentuh WB/DATA di atas.
-let WB_FIELD = null, DATA_FIELD = null;
 
 // ---------- SINKRON OTOMATIS (Google Apps Script) ----------
 // Isi syncUrl dengan Web App URL dari Code.gs (lihat BACA_DULU.txt) untuk
@@ -342,8 +313,6 @@ function updateLockUI(){
   document.getElementById("btnLock").textContent = isAdmin ? "\uD83D\uDD13 Admin (keluar)" : "\uD83D\uDD12 Admin";
   document.getElementById("btnUpload").disabled = !isAdmin;
   document.getElementById("btnUpload").title = isAdmin ? "" : "Masuk sebagai Admin dahulu";
-  document.getElementById("btnUploadField").disabled = !isAdmin;
-  document.getElementById("btnUploadField").title = isAdmin ? "" : "Masuk sebagai Admin dahulu";
 }
 
 // ---------- upload ----------
@@ -367,24 +336,6 @@ document.getElementById("fileInput").addEventListener("change", e=>{
       catch(err){ console.warn("Gagal menyimpan ke localStorage (file mungkin terlalu besar):", err); }
       parseWorkbook();
       renderAll();
-    }catch(err){ alert("Gagal membaca file: "+err.message); }
-  };
-  reader.readAsArrayBuffer(f);
-});
-// ---------- upload Per Field (file Excel terpisah, dari Admin AC) ----------
-document.getElementById("btnUploadField").onclick = ()=> document.getElementById("fileInputField").click();
-document.getElementById("fileInputField").addEventListener("change", e=>{
-  const f = e.target.files[0]; if(!f) return;
-  const reader = new FileReader();
-  reader.onload = ev=>{
-    try{
-      WB_FIELD = XLSX.read(ev.target.result, {type:"array", cellDates:true});
-      localStorage.setItem("bbe_field_wb_name", f.name);
-      localStorage.setItem("bbe_field_wb_time", new Date().toISOString());
-      try{ localStorage.setItem("bbe_field_wb_b64", arrayBufferToBase64(ev.target.result)); }
-      catch(err){ console.warn("Gagal menyimpan data per-field ke localStorage (file mungkin terlalu besar):", err); }
-      parseFieldWorkbook();
-      updateFieldUI();
     }catch(err){ alert("Gagal membaca file: "+err.message); }
   };
   reader.readAsArrayBuffer(f);
@@ -449,14 +400,6 @@ window.addEventListener("load", async ()=>{
       parseWorkbook(); renderAll();
     }catch(err){ console.warn("Gagal memuat data tersimpan:", err); }
   }
-  const b64f = localStorage.getItem("bbe_field_wb_b64");
-  if(b64f){
-    try{
-      WB_FIELD = XLSX.read(base64ToArrayBuffer(b64f), {type:"array", cellDates:true});
-      parseFieldWorkbook();
-    }catch(err){ console.warn("Gagal memuat data per-field tersimpan:", err); }
-  }
-  updateFieldUI();
 });
 
 // ---------- parser ----------
@@ -715,46 +658,6 @@ function parseWorkbook(){
   }
 }
 
-// ---- parser "Per Field" (file Excel TERPISAH: Daily Report TM Muda (YPH) By Field, dari Admin AC/SAP) ----
-// Struktur: sheet bernama "BBE" (sesuai estate ini), header di baris 2-4, data field mulai baris 6.
-// Kolom: C=Div, D=Field, E=Luas(Ha), F=Pokok, G=SPH, H/I/K=Crop MTD Act/Bgt/Var%, L/M/N=Crop YTD Act/Bgt/Var%,
-// O/P/R=YPH MTD Act/Bgt/Var%, S/T/U=YPH YTD Act/Bgt/Var%, AJ=Catatan.
-// Catatan: nilai Var% di kolom ini SUDAH dalam satuan persen (mis. -18.1 = -18,1%), bukan pecahan 0-1.
-function parseFieldWorkbook(){
-  const ws = WB_FIELD && WB_FIELD.Sheets ? WB_FIELD.Sheets["BBE"] : null;
-  if(!ws){ DATA_FIELD = {rows:[], warning:"Sheet 'BBE' tidak ditemukan di file ini. Pastikan file yang diunggah benar (Daily Report TM Muda (YPH) By Field)."}; return; }
-  const maxR = maxRowOf(ws);
-  const rows = [];
-  for(let r=6; r<=maxR; r++){
-    const div = val(ws,r,3), field = val(ws,r,4);
-    if(!div || !field) continue;
-    rows.push({
-      div: String(div).trim(), field: String(field).trim(),
-      luas: val(ws,r,5), pokok: val(ws,r,6), sph: val(ws,r,7),
-      cropMtdAct: val(ws,r,8), cropMtdBgt: val(ws,r,9), cropMtdVar: val(ws,r,11),
-      cropYtdAct: val(ws,r,12), cropYtdBgt: val(ws,r,13), cropYtdVar: val(ws,r,14),
-      yphMtdAct: val(ws,r,15), yphMtdBgt: val(ws,r,16), yphMtdVar: val(ws,r,18),
-      yphYtdAct: val(ws,r,19), yphYtdBgt: val(ws,r,20), yphYtdVar: val(ws,r,21),
-      catatan: val(ws,r,36),
-    });
-  }
-  DATA_FIELD = {rows, warning: rows.length ? null : "Tidak ada baris data ditemukan di sheet 'BBE' (cek apakah layout file berubah)."};
-}
-function fmtVarPct(n){ return (n==null||isNaN(n)) ? "-" : n.toLocaleString("id-ID",{minimumFractionDigits:1,maximumFractionDigits:1})+"%"; }
-function varColor(n){ if(n==null||isNaN(n)) return "var(--abu)"; if(n>=0) return "var(--hijau)"; if(n>=-30) return "#8a6d00"; return "var(--merah)"; }
-function updateFieldUI(){
-  const ok = !!DATA_FIELD && DATA_FIELD.rows && DATA_FIELD.rows.length>0;
-  document.getElementById("emptyPerfield").style.display = ok ? "none" : "block";
-  document.getElementById("perfieldBody").style.display = ok ? "block" : "none";
-  const nama = localStorage.getItem("bbe_field_wb_name")||"-";
-  const waktu = localStorage.getItem("bbe_field_wb_time");
-  const waktuS = waktu ? new Date(waktu).toLocaleString("id-ID") : "-";
-  document.getElementById("statuslineField").textContent = ok ? ("File: "+nama+" \u00b7 diunggah "+waktuS) : (DATA_FIELD && DATA_FIELD.warning ? DATA_FIELD.warning : "");
-  if(ok) renderPerField();
-  const active = document.querySelector("nav.side a.active");
-  if(active && active.dataset.page==="perfield") renderActivePage();
-}
-
 // ---------- render umum ----------
 function renderAll(){
   const ok = !!DATA && !!DATA.tgl;
@@ -774,7 +677,6 @@ function renderAll(){
 }
 function renderActivePage(){
   const active = document.querySelector("nav.side a.active").dataset.page;
-  if(active==="perfield"){ if(DATA_FIELD && DATA_FIELD.rows && DATA_FIELD.rows.length) renderPerField(); return; }
   if(!DATA || !DATA.tgl) return;
   if(active==="dashboard") renderDashboard();
   if(active==="divisi") renderDivisi();
@@ -953,57 +855,6 @@ function renderPerDivisi(){
   currentCsv = [["Divisi","Luas Mature (Ha)","Aktual YTD","Budget YTD","GAP","GAP %","AKP YTD","Output YTD","Status"]].concat(
     rows.map(r=>[r.nama, r.ha??"", r.actYtd, r.bgtYtd, r.gap, r.gapPct??"", r.akpYtd??"", r.outputYtd??"", r.st.t]));
 }
-
-function renderPerField(){
-  if(!DATA_FIELD || !DATA_FIELD.rows || !DATA_FIELD.rows.length) return;
-  const all = DATA_FIELD.rows;
-  const divSel = document.getElementById("selFieldDiv");
-  if(divSel.options.length<=1){
-    const divs = [...new Set(all.map(r=>r.div))].sort();
-    divSel.innerHTML = `<option value="">Semua Divisi</option>` + divs.map(d=>`<option value="${d}">${d}</option>`).join("");
-  }
-  const filterDiv = divSel.value;
-  const sortMode = document.getElementById("selFieldSort").value;
-  let rows = all.filter(r=> !filterDiv || r.div===filterDiv);
-  if(sortMode==="worst") rows = rows.slice().sort((a,b)=>(a.cropMtdVar??0)-(b.cropMtdVar??0));
-  else if(sortMode==="best") rows = rows.slice().sort((a,b)=>(b.cropMtdVar??0)-(a.cropMtdVar??0));
-  else rows = rows.slice().sort((a,b)=>a.field.localeCompare(b.field));
-
-  const totalLuas = all.reduce((s,r)=>s+(r.luas||0),0);
-  const belowBudget = all.filter(r=>r.cropMtdVar!=null && r.cropMtdVar<0).length;
-  const worst = all.slice().sort((a,b)=>(a.cropMtdVar??0)-(b.cropMtdVar??0))[0];
-  const cards = [
-    {label:"Jumlah Field", val: all.length, sub:"di "+[...new Set(all.map(r=>r.div))].length+" divisi"},
-    {label:"Total Luas Field", val: fmt0(totalLuas)+" Ha", sub:"seluruh field terdaftar"},
-    {label:"Field Di Bawah Budget (MTD)", val: belowBudget, sub:"dari "+all.length+" field"},
-    {label:"Variance MTD Terburuk", val: worst?fmtVarPct(worst.cropMtdVar):"-", sub: worst? (worst.div+" - "+worst.field) : "-"},
-  ];
-  document.getElementById("kpiPerfield").innerHTML = cards.map(c=>`<div class="card kpi"><div class="label">${c.label}</div><div class="val">${c.val}</div><div class="sub">${c.sub}</div></div>`).join("");
-
-  let head = `<tr><th>Div</th><th>Field</th><th>Luas (Ha)</th><th>Pokok</th><th>Crop MTD Act</th><th>Crop MTD Bgt</th><th>Var MTD</th><th>Crop YTD Act</th><th>Crop YTD Bgt</th><th>Var YTD</th><th>YPH MTD Act</th><th>YPH MTD Bgt</th><th>YPH YTD Act</th><th>YPH YTD Bgt</th><th>Catatan</th></tr>`;
-  let body = rows.map(r=>`<tr>
-    <td style="text-align:left">${r.div}</td>
-    <td style="text-align:left">${r.field}</td>
-    <td>${fmt2(r.luas)}</td>
-    <td>${fmt0(r.pokok)}</td>
-    <td>${fmt0(r.cropMtdAct)}</td>
-    <td>${fmt0(r.cropMtdBgt)}</td>
-    <td style="color:${varColor(r.cropMtdVar)}">${fmtVarPct(r.cropMtdVar)}</td>
-    <td>${fmt0(r.cropYtdAct)}</td>
-    <td>${fmt0(r.cropYtdBgt)}</td>
-    <td style="color:${varColor(r.cropYtdVar)}">${fmtVarPct(r.cropYtdVar)}</td>
-    <td>${fmt2(r.yphMtdAct)}</td>
-    <td>${fmt2(r.yphMtdBgt)}</td>
-    <td>${fmt2(r.yphYtdAct)}</td>
-    <td>${fmt2(r.yphYtdBgt)}</td>
-    <td style="text-align:left;white-space:normal;max-width:220px">${r.catatan||""}</td>
-  </tr>`).join("");
-  document.getElementById("tblPerfield").innerHTML = `<thead>${head}</thead><tbody>${body}</tbody>`;
-  currentCsv = [["Div","Field","Luas (Ha)","Pokok","Crop MTD Act","Crop MTD Bgt","Var MTD (%)","Crop YTD Act","Crop YTD Bgt","Var YTD (%)","YPH MTD Act","YPH MTD Bgt","YPH YTD Act","YPH YTD Bgt","Catatan"]].concat(
-    rows.map(r=>[r.div,r.field,r.luas??"",r.pokok??"",r.cropMtdAct??"",r.cropMtdBgt??"",r.cropMtdVar??"",r.cropYtdAct??"",r.cropYtdBgt??"",r.cropYtdVar??"",r.yphMtdAct??"",r.yphMtdBgt??"",r.yphYtdAct??"",r.yphYtdBgt??"",r.catatan||""]));
-}
-document.getElementById("selFieldDiv").addEventListener("change", renderPerField);
-document.getElementById("selFieldSort").addEventListener("change", renderPerField);
 
 function renderPanen(){
   const interval = DATA.panen.interval, output = DATA.panen.output;
