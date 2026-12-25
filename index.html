@@ -5,15 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Monitoring Produksi BBE - Bebunga Estate</title>
 <link rel="manifest" href="./manifest.json">
-<meta name="theme-color" content="#1B5E20">
+<meta name="theme-color" content="#C62828">
 <link rel="apple-touch-icon" href="./icon-192.png">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
 <style>
 :root{
-  --hijau:#1B5E20; --hijau2:#2E8B3F; --hijau-muda:#E8F5E9; --kuning:#F2B705;
-  --merah:#D32F2F; --biru:#1565C0; --abu:#667766; --bg:#F4F8F2; --kartu:#FFFFFF;
-  --teks:#1b2a1b; --garis:#D7E4D2;
+  --hijau:#C62828; --hijau2:#A31515; --hijau-muda:#FDECEA; --kuning:#F2B705;
+  --merah:#B3261E; --biru:#1565C0; --abu:#6b6b6b; --bg:#FBF6F6; --kartu:#FFFFFF;
+  --teks:#241414; --garis:#E8D6D6;
 }
 *{box-sizing:border-box;}
 body{margin:0;font-family:"Segoe UI",Arial,sans-serif;background:var(--bg);color:var(--teks);}
@@ -115,6 +115,7 @@ footer.src{font-size:11px;color:var(--abu);padding:14px 22px;}
     <a data-page="kkpa"><span class="ic">&#9673;</span> KKPA</a>
     <a data-page="perdivisi"><span class="ic">&#9873;</span> Per Divisi Detail</a>
     <a data-page="panen"><span class="ic">&#9986;</span> Panen &amp; Rotasi</a>
+    <a data-page="hujan"><span class="ic">&#9748;</span> Curah Hujan</a>
     <a data-page="tren"><span class="ic">&#9776;</span> Tren Harian</a>
     <a data-page="sumber"><span class="ic">&#9881;</span> Data &amp; Sumber</a>
     <div style="padding:14px 20px 4px;margin-top:auto;font-size:10.5px;opacity:.65;border-top:1px solid rgba(255,255,255,.15)">Dashboard by Taufik Nur Hidayat</div>
@@ -213,6 +214,31 @@ footer.src{font-size:11px;color:var(--abu);padding:14px 22px;}
       </div>
     </section>
 
+    <section class="page" id="page-hujan">
+      <div id="emptyHujan" class="empty"><b>Belum ada data</b>Unggah file Excel terlebih dulu.</div>
+      <div id="hujanBody" style="display:none">
+        <div class="note" id="hujanNote">Curah hujan &amp; data restan/pusingan/tenaga kerja harian dihitung dari sheet <b>BBE</b> (data per-divisi per-hari) pada file Daily Report Produksi, bukan dari file terpisah.</div>
+        <div class="grid kpi" style="margin-bottom:16px" id="kpiHujan"></div>
+        <div class="card" style="margin-bottom:14px"><h3>Curah Hujan Harian - Tahun Berjalan (mm)</h3><div class="chartbox"><canvas id="chartHujanHarian"></canvas></div></div>
+        <div class="card" style="margin-bottom:14px"><h3 id="hujanTabelJudul">Curah Hujan per Divisi - Hari Ini</h3><div class="tablewrap"><table id="tblHujanHarini"></table></div></div>
+        <div class="card" style="padding:0;overflow:hidden;margin-bottom:14px">
+          <div style="padding:14px 16px 0"><h3 style="margin:0 0 4px">Historis Curah Hujan Bulanan (Perbandingan Tahun)</h3>
+            <div style="font-size:12px;color:var(--abu);margin-bottom:10px">Dari file terpisah &ldquo;Historis Curah Hujan&rdquo; - diunggah manual, tidak ikut sinkron otomatis (data historis jarang berubah).</div>
+          </div>
+          <div id="hujanHistEmpty" style="padding:0 16px 16px">
+            <button class="btn" id="btnUploadHist" disabled title="Masuk sebagai Admin dahulu">&#8593; Update Data Historis Curah Hujan</button>
+            <input type="file" id="fileInputHist" accept=".xlsx" style="display:none">
+            <div style="font-size:12px;color:var(--abu);margin-top:8px">Belum ada data historis diunggah.</div>
+          </div>
+          <div id="hujanHistBody" style="display:none;padding:0 16px 16px">
+            <div class="toolbar"><button class="btn" id="btnUploadHist2" disabled title="Masuk sebagai Admin dahulu">&#8593; Ganti Data Historis</button></div>
+            <div class="chartbox" style="margin-bottom:12px"><canvas id="chartHujanHist"></canvas></div>
+            <div class="tablewrap"><table id="tblHujanHist"></table></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section class="page" id="page-tren">
       <div id="emptyTren" class="empty"><b>Belum ada data</b>Unggah file Excel terlebih dulu.</div>
       <div id="trenBody" style="display:none">
@@ -249,11 +275,13 @@ footer.src{font-size:11px;color:var(--abu);padding:14px 22px;}
         <br>- Data hasil upload manual tersimpan hanya di peramban (browser) itu saja. Jika dibuka di perangkat/peramban lain tanpa sinkron otomatis aktif, data harus diunggah ulang.<br>
         - Tidak ada data blok/field (kode, luas, tahun tanam per blok) pada file sumber, sehingga halaman &ldquo;Per Divisi Detail&rdquo; dibuat sebagai pengganti sementara dengan granularitas Divisi (BBE01-BBE04), bukan per blok.<br>
         - Excel sumber ini baru berisi data tahun berjalan (2026) saja, tidak ada sheet tahun-tahun sebelumnya, sehingga halaman &ldquo;Historis&rdquo; (perbandingan tahun ke tahun) belum bisa dibuat. Bisa ditambahkan nanti kalau file Daily Report tahun-tahun lalu sudah tersedia.<br>
-        - Halaman &ldquo;Produksi Bulanan&rdquo; dan &ldquo;Panen &amp; Rotasi&rdquo; adalah rancangan dan tampilan asli, dibuat terinspirasi dari konsep dashboard RPE milik estate lain, bukan salinan dari kode atau desainnya.
+        - Halaman &ldquo;Produksi Bulanan&rdquo; dan &ldquo;Panen &amp; Rotasi&rdquo; adalah rancangan dan tampilan asli, dibuat terinspirasi dari konsep dashboard RPE milik estate lain, bukan salinan dari kode atau desainnya.<br>
+        - Halaman &ldquo;Curah Hujan&rdquo; mengambil curah hujan, restan, pusingan, jumlah tenaga kerja &amp; output harian dari sheet <b>BBE</b> (per-divisi, per-hari) pada file Excel yang sama, ikut sinkron otomatis. Bagian perbandingan historis multi-tahun diambil dari file &ldquo;Historis Curah Hujan&rdquo; terpisah yang diunggah manual (jarang berubah), <b>tidak</b> ikut sinkron otomatis Drive.<br>
+        - Poin ke-5 Action Plan (&ldquo;Pastikan tidak ada loses&rdquo;) tidak punya data pendukung di Excel manapun, jadi hanya ditampilkan sebagai pengingat tertulis, bukan hasil hitungan.
       </div>
     </section>
 
-    <footer class="src">Sumber: Daily Report Produksi BBE (REPORT DIV, REPORT KKPA, Rekap OU, KKPA, Ha Act Bgt&amp;Fcast, Hari Kerja &amp; BGT, Master) &middot; Dibuat untuk Area Pamukan I &middot; Dashboard by Taufik Nur Hidayat</footer>
+    <footer class="src">Sumber: Daily Report Produksi BBE (REPORT DIV, REPORT KKPA, Rekap OU, KKPA, BBE, Ha Act Bgt&amp;Fcast, Hari Kerja &amp; BGT, Master) + Historis Curah Hujan &middot; Dibuat untuk Area Pamukan I &middot; Dashboard by Taufik Nur Hidayat</footer>
   </main>
 </div>
 
@@ -321,6 +349,10 @@ function updateLockUI(){
   document.getElementById("btnLock").textContent = isAdmin ? "\uD83D\uDD13 Admin (keluar)" : "\uD83D\uDD12 Admin";
   document.getElementById("btnUpload").disabled = !isAdmin;
   document.getElementById("btnUpload").title = isAdmin ? "" : "Masuk sebagai Admin dahulu";
+  ["btnUploadHist","btnUploadHist2"].forEach(id=>{
+    const b = document.getElementById(id); if(!b) return;
+    b.disabled = !isAdmin; b.title = isAdmin ? "" : "Masuk sebagai Admin dahulu";
+  });
 }
 
 // ---------- upload ----------
@@ -366,6 +398,7 @@ function hydrateDataDates(d){
   if(d.trenAwalTahun) d.trenAwalTahun = new Date(d.trenAwalTahun+"T00:00:00");
   if(d.trenAkhirData) d.trenAkhirData = new Date(d.trenAkhirData+"T00:00:00");
   (d.trenFull||[]).forEach(x=>{ x.tgl = new Date(x.tgl+"T00:00:00"); });
+  if(d.rain && Array.isArray(d.rain.tren)) d.rain.tren.forEach(x=>{ x.tgl = new Date(x.tgl+"T00:00:00"); });
   if(d.trenFull && d.trenAkhirData){
     const awal30 = new Date(d.trenAkhirData); awal30.setDate(awal30.getDate()-29);
     d.tren = filterTren(d.trenFull, awal30, d.trenAkhirData);
@@ -606,6 +639,77 @@ function hitungSisaHkeBulan(tgl){
   }
   return sisa;
 }
+// ---- sheet data harian per-divisi (restan, curah hujan, pusingan, TK, output) ----
+// Sheet ini (nama sama dengan kode estate, "BBE") berisi baris PER HARI per divisi - dipakai
+// untuk halaman Curah Hujan dan 4 poin pertama Action Plan (snapshot tanggal laporan).
+// PORT 1:1 ke Code.gs - jangan ubah salah satu tanpa yang lain.
+function buildHeaderMap(ws, headerRow, maxCol){
+  // Sheet "BBE" punya blok kolom bantu (duplikat nama header seperti "Rainfall Total",
+  // "Crop Actual") di sebelah kanan tabel utama, dipakai untuk grafik internal Excel sendiri.
+  // Tabel utama per-divisi-per-hari berakhir di kolom kosong pertama (kolom A/1 selalu kosong,
+  // jadi baru dianggap akhir tabel kalau sudah ada minimal 1 header terbaca). Berhenti di situ
+  // supaya tidak salah ambil kolom dari blok bantu yang nama headernya sama.
+  const map={};
+  for(let c=1;c<=maxCol;c++){
+    const h=(val(ws,headerRow,c)||"").toString().replace(/\s+/g," ").trim();
+    if(h){ if(!(h in map)) map[h]=c; }
+    else if(Object.keys(map).length){ break; }
+  }
+  return map;
+}
+function parseHarianDivSheet(sheetName){
+  const ws = cellsOf(sheetName); if(!ws) return [];
+  const maxR = maxRowOf(ws);
+  const range = ws["!ref"] ? XLSX.utils.decode_range(ws["!ref"]) : null;
+  const maxC = range ? range.e.c+1 : 40;
+  const hmap = buildHeaderMap(ws, 1, maxC);
+  const cTgl=hmap["Tanggal"], cDiv=hmap["Div"];
+  if(!cTgl || !cDiv) return [];
+  const cRestan=hmap["Restan Total"], cRainM=hmap["Rainfall Malam"], cRainS=hmap["Rainfall Siang"],
+        cRainT=hmap["Rainfall Total"], cPusTot=hmap["Pusingan tertinggi Total TM (Hari)"],
+        cTk=hmap["Jumlah TK Panen (Hadir)"], cAkp=hmap["AKP (%)"], cOutput=hmap["Output"];
+  const rows=[];
+  for(let r=2;r<=maxR;r++){
+    const d = excelDate(val(ws,r,cTgl)); if(!d) continue;
+    const div = (val(ws,r,cDiv)||"").toString().trim(); if(!div) continue;
+    rows.push({
+      tgl:d, div,
+      restanTotal: cRestan?val(ws,r,cRestan):null,
+      rainMalam: cRainM?val(ws,r,cRainM):null,
+      rainSiang: cRainS?val(ws,r,cRainS):null,
+      rainTotal: cRainT?val(ws,r,cRainT):null,
+      pusinganTotal: cPusTot?val(ws,r,cPusTot):null,
+      tkPanen: cTk?val(ws,r,cTk):null,
+      akp: cAkp?val(ws,r,cAkp):null,
+      output: cOutput?val(ws,r,cOutput):null,
+    });
+  }
+  return rows;
+}
+function hitungRainTren(rows, awal, akhir){
+  if(!awal||!akhir) return [];
+  const byDate={};
+  rows.forEach(r=>{ if(r.tgl<awal||r.tgl>akhir) return; const key=r.tgl.toDateString(); byDate[key]=(byDate[key]||0)+(r.rainTotal||0); });
+  const out=[]; const oneDay=24*3600*1000;
+  for(let t=awal.getTime(); t<=akhir.getTime(); t+=oneDay){ const d=new Date(t); out.push({tgl:new Date(d), total: byDate[d.toDateString()]||0}); }
+  return out;
+}
+function hitungHarianSnapshot(rows, tgl){
+  if(!tgl) return null;
+  const todayRows = rows.filter(r=>sameDate(r.tgl, tgl));
+  if(!todayRows.length) return null;
+  const byDiv = todayRows.map(r=>({nama:r.div, restanTotal:r.restanTotal, rainTotal:r.rainTotal, pusinganTotal:r.pusinganTotal, tkPanen:r.tkPanen, akp:r.akp, output:r.output}))
+    .sort((a,b)=>a.nama.localeCompare(b.nama));
+  const totalRestan = byDiv.reduce((s,r)=>s+(r.restanTotal||0),0);
+  const totalTk = byDiv.reduce((s,r)=>s+(r.tkPanen||0),0);
+  const totalRain = byDiv.reduce((s,r)=>s+(r.rainTotal||0),0);
+  const outputRows = byDiv.filter(r=>r.output!=null && r.tkPanen);
+  const sumTk = outputRows.reduce((s,r)=>s+r.tkPanen,0);
+  const outputRataRata = outputRows.length && sumTk ? outputRows.reduce((s,r)=>s+r.output*r.tkPanen,0)/sumTk : null;
+  let pusinganMax=null, pusinganMaxDiv=null;
+  byDiv.forEach(r=>{ if(r.pusinganTotal!=null && (pusinganMax==null || r.pusinganTotal>pusinganMax)){ pusinganMax=r.pusinganTotal; pusinganMaxDiv=r.nama; } });
+  return {byDiv, totalRestan, totalTk, totalRain, outputRataRata, pusinganMax, pusinganMaxDiv};
+}
 function parseWorkbook(){
   DATA = {tgl:null, divisi:[], kkpa:[], tren:[], bulanan:[], panen:{interval:[],output:[]}, haAct:null, hke:{sisa:null,sisaBulan:null}, sheets:WB.SheetNames.slice(), warnings:[]};
   // ---- tanggal laporan ----
@@ -664,6 +768,15 @@ function parseWorkbook(){
     }
     DATA.hke.sisa = sisa;
   }
+  // ---- data harian per-divisi: curah hujan, restan, pusingan, TK, output (sheet "BBE") ----
+  DATA.rain = {tren:[], today:null};
+  const harianRows = parseHarianDivSheet("BBE");
+  if(!harianRows.length) DATA.warnings.push("Sheet 'BBE' (data harian per-divisi) tidak ditemukan/tidak lengkap - curah hujan & sebagian Action Plan tidak bisa dihitung.");
+  if(harianRows.length && tgl){
+    const trenAwalRain = new Date(tgl.getFullYear(),0,1);
+    DATA.rain.tren = hitungRainTren(harianRows, trenAwalRain, tgl);
+    DATA.rain.today = hitungHarianSnapshot(harianRows, tgl);
+  }
 }
 
 // ---------- render umum ----------
@@ -676,7 +789,7 @@ function renderAll(){
   document.getElementById("btnPrint").disabled = !ok;
   document.getElementById("btnRefresh").style.display = CONFIG.syncUrl ? "inline-block" : "none";
   document.getElementById("btnUpload").title = autoSyncActive ? "Mode sinkron otomatis aktif - upload manual tetap bisa dipakai sebagai cadangan" : (isAdmin?"":"Masuk sebagai Admin dahulu");
-  ["Dash","Divisi","Bulanan","Kkpa","Perdivisi","Panen","Tren"].forEach(k=>{
+  ["Dash","Divisi","Bulanan","Kkpa","Perdivisi","Panen","Hujan","Tren"].forEach(k=>{
     document.getElementById("empty"+k).style.display = ok ? "none" : "block";
     document.getElementById(k[0].toLowerCase()+k.slice(1)+"Body").style.display = ok ? "block" : "none";
   });
@@ -692,6 +805,7 @@ function renderActivePage(){
   if(active==="kkpa") renderKkpa();
   if(active==="perdivisi") renderPerDivisi();
   if(active==="panen") renderPanen();
+  if(active==="hujan") renderHujan();
   if(active==="tren"){ setupTrenControls(); renderTren(); }
 }
 
@@ -784,16 +898,32 @@ function renderDashboard(){
     }
   }
 
-  const actions = mtd.slice().sort((a,b)=>a.nama.localeCompare(b.nama)).map(d=>{
-    if(d.gap>=0) return `<b>${d.nama}</b> : Lakukan validasi dan pertahankan capaian yang sudah tercapai.`;
-    const keh = kehadiranOf(d.nama), rot = rotasiMolorOf(d.nama);
-    const parts=[];
-    if(keh!=null && keh<0.9) parts.push("cek kehadiran &amp; penempatan tenaga panen");
-    if(rot!=null && rot>0.3) parts.push("percepat rotasi/ancak panen (&le;12 hari)");
-    const saran = parts.length ? parts.join(" serta ") : "koordinasikan dengan asisten divisi untuk verifikasi lapangan";
-    const saranCap = saran.charAt(0).toUpperCase()+saran.slice(1);
-    return `<b>${d.nama}</b> : ${saranCap}, kejar selisih <b style="color:var(--merah)">${fmt0(Math.abs(d.actMtd-d.bgtMtd))} Ton</b>.`;
-  });
+  // ---- Action Plan: 5 poin tetap (bukan lagi per-divisi dinamis) ----
+  // 1-4 diisi dari data harian per-divisi (sheet "BBE", tanggal laporan); poin 5 tidak ada
+  // datanya di Excel, jadi hanya pengingat tertulis.
+  const rt = DATA.rain && DATA.rain.today;
+  const actions = [];
+  if(rt && rt.byDiv.length){
+    const molor = rt.byDiv.filter(r=>r.pusinganTotal!=null && r.pusinganTotal>12);
+    const detailPus = rt.byDiv.map(r=>`${r.nama}: ${r.pusinganTotal!=null?fmt0(r.pusinganTotal)+" hr":"-"}`).join(", ");
+    actions.push(`<b>Pusingan panen</b> &ndash; `+(molor.length
+      ? `<b style="color:var(--merah)">${molor.map(r=>r.nama).join(", ")}</b> sudah &gt;12 hari (${detailPus}).`
+      : `semua divisi masih &le;12 hari (${detailPus}).`));
+    const detailTk = rt.byDiv.map(r=>`${r.nama}: ${r.tkPanen!=null?fmt0(r.tkPanen):"-"}`).join(", ");
+    actions.push(`<b>Jumlah tenaga kerja &amp; kehadiran</b> &ndash; total <b>${fmt0(rt.totalTk)} orang</b> hadir panen hari ini (${detailTk}).`);
+    const detailOut = rt.byDiv.map(r=>`${r.nama}: ${r.output!=null?fmt2(r.output):"-"}`).join(", ");
+    actions.push(`<b>Output tenaga kerja</b> &ndash; rata-rata <b>${rt.outputRataRata!=null?fmt2(rt.outputRataRata):"-"} Ton/HK</b> hari ini (${detailOut}).`);
+    const detailRestan = rt.byDiv.map(r=>`${r.nama}: ${r.restanTotal!=null?fmt0(r.restanTotal):"-"}`).join(", ");
+    actions.push(`<b>Restan hari ini</b> &ndash; `+(rt.totalRestan>0.5
+      ? `total <b style="color:var(--merah)">${fmt0(rt.totalRestan)}</b> belum terpanen (${detailRestan}), segera tuntaskan sebelum pusingan berikutnya.`
+      : `tidak ada restan tersisa (${detailRestan}).`));
+  } else {
+    actions.push(`<b>Pusingan panen</b> &ndash; data harian (sheet 'BBE') untuk tanggal laporan belum lengkap.`);
+    actions.push(`<b>Jumlah tenaga kerja &amp; kehadiran</b> &ndash; data harian belum lengkap.`);
+    actions.push(`<b>Output tenaga kerja</b> &ndash; data harian belum lengkap.`);
+    actions.push(`<b>Restan hari ini</b> &ndash; data harian belum lengkap.`);
+  }
+  actions.push(`<b>Pastikan tidak ada loses</b> (apakah Anda sudah cek ancak?) &ndash; verifikasi langsung ke lapangan, poin ini tidak ada datanya di Excel sehingga tidak dihitung otomatis.`);
 
   function numberedList(items, color){
     return items.map((t,i)=>`<div style="display:flex;gap:10px;${i===items.length-1?"":"margin-bottom:10px"}">
@@ -899,6 +1029,131 @@ function renderPanen(){
   currentCsv = [["Divisi","AKP YTD","Output YTD","Ha Cover YTD","Round YTD","% Kehadiran"]].concat(
     estO.map(r=>{ const iRow=estI.find(x=>x.nama===r.nama)||{vals:[]}; return [r.nama, r.vals[8]??"", r.vals[2]??"", iRow.vals[20]??"", r.vals[15]??"", r.vals[20]??""]; }));
 }
+
+// ---------- halaman Curah Hujan ----------
+let chartHujanHarian=null, chartHujanHist=null;
+let rainHistWB=null, rainHistData=null; // data historis curah hujan (diupload terpisah, manual)
+
+function renderHujan(){
+  const rain = DATA.rain || {tren:[], today:null};
+  const today = rain.today;
+  const bulanIdx = DATA.tgl.getMonth();
+  const awalBulan = new Date(DATA.tgl.getFullYear(), bulanIdx, 1);
+  const trenMtd = rain.tren.filter(x=>x.tgl>=awalBulan && x.tgl<=DATA.tgl);
+  const totalMtd = trenMtd.reduce((s,x)=>s+x.total,0);
+  const totalYtd = rain.tren.reduce((s,x)=>s+x.total,0);
+  const histBulanIni = rainHistData ? rainHistData.rataBulan[bulanIdx] : null;
+  const cards = [
+    {label:"Curah Hujan Hari Ini", val: today? fmt1mm(today.totalRain) : "-", sub: today? "Jumlah dari "+today.byDiv.length+" divisi" : "Data hari ini belum lengkap"},
+    {label:"Curah Hujan MTD", val: fmt1mm(totalMtd), sub:"Bulan "+BLN_ID[bulanIdx]},
+    {label:"Curah Hujan YTD", val: fmt1mm(totalYtd), sub:"1 Jan s.d. "+DATA.tgl.toLocaleDateString("id-ID")},
+    {label:"Rata-rata Historis Bulan Ini", val: histBulanIni!=null? fmt1mm(histBulanIni) : "-", sub: histBulanIni!=null? "Rata-rata "+rainHistData.tahunMulai+"-"+rainHistData.tahunAkhir : "Unggah data historis dulu"},
+  ];
+  document.getElementById("kpiHujan").innerHTML = cards.map(c=>`<div class="card kpi"><div class="label">${c.label}</div><div class="val">${c.val}</div><div class="sub">${c.sub}</div></div>`).join("");
+
+  // chart tren harian (tahun berjalan)
+  if(chartHujanHarian) chartHujanHarian.destroy();
+  const labels = rain.tren.map(x=>x.tgl.getDate()+" "+BLN_S[x.tgl.getMonth()]);
+  chartHujanHarian = new Chart(document.getElementById("chartHujanHarian"), {type:"bar",
+    data:{labels, datasets:[{label:"Curah Hujan (mm)", data:rain.tren.map(x=>x.total), backgroundColor:"#1565C0", borderRadius:2}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+      scales:{x:{ticks:{maxTicksLimit:16}}}}});
+
+  // tabel per divisi hari ini
+  document.getElementById("hujanTabelJudul").textContent = "Curah Hujan & Data Harian per Divisi - "+DATA.tgl.toLocaleDateString("id-ID");
+  if(today && today.byDiv.length){
+    let head = `<tr><th>Divisi</th><th>Curah Hujan (mm)</th><th>Restan</th><th>Pusingan (Hari)</th><th>TK Panen (Hadir)</th><th>AKP</th><th>Output (Ton/HK)</th></tr>`;
+    let body = today.byDiv.map(r=>`<tr><td style="text-align:left">${r.nama}</td><td>${r.rainTotal!=null?fmt1mm(r.rainTotal):"-"}</td>
+      <td style="color:${(r.restanTotal||0)>0.5?'var(--merah)':'inherit'}">${r.restanTotal!=null?fmt0(r.restanTotal):"-"}</td>
+      <td style="color:${(r.pusinganTotal||0)>12?'var(--merah)':'inherit'}">${r.pusinganTotal!=null?fmt0(r.pusinganTotal):"-"}</td>
+      <td>${r.tkPanen!=null?fmt0(r.tkPanen):"-"}</td><td>${r.akp!=null?pct1(r.akp):"-"}</td><td>${r.output!=null?fmt2(r.output):"-"}</td></tr>`).join("");
+    body += `<tr class="total"><td style="text-align:left">Total / Rata-rata</td><td>${fmt1mm(today.totalRain)}</td><td>${fmt0(today.totalRestan)}</td>
+      <td>${today.pusinganMax!=null?fmt0(today.pusinganMax)+" ("+today.pusinganMaxDiv+")":"-"}</td><td>${fmt0(today.totalTk)}</td><td>-</td>
+      <td>${today.outputRataRata!=null?fmt2(today.outputRataRata):"-"}</td></tr>`;
+    document.getElementById("tblHujanHarini").innerHTML = `<thead>${head}</thead><tbody>${body}</tbody>`;
+  } else {
+    document.getElementById("tblHujanHarini").innerHTML = `<tr><td style="padding:14px;color:var(--abu)">Data harian (sheet 'BBE') untuk tanggal laporan belum lengkap.</td></tr>`;
+  }
+
+  renderHujanHist();
+}
+function fmt1mm(n){ return (n==null||isNaN(n)) ? "-" : n.toLocaleString("id-ID",{minimumFractionDigits:1,maximumFractionDigits:1})+" mm"; }
+
+// ---- upload & parse file historis curah hujan (terpisah dari Excel utama, tidak ikut sinkron otomatis) ----
+document.getElementById("btnUploadHist").onclick = ()=> document.getElementById("fileInputHist").click();
+document.getElementById("btnUploadHist2").onclick = ()=> document.getElementById("fileInputHist").click();
+document.getElementById("fileInputHist").addEventListener("change", e=>{
+  const f = e.target.files[0]; if(!f) return;
+  const reader = new FileReader();
+  reader.onload = ev=>{
+    try{
+      rainHistWB = XLSX.read(ev.target.result, {type:"array", cellDates:true});
+      localStorage.setItem("bbe_rainhist_name", f.name);
+      localStorage.setItem("bbe_rainhist_time", new Date().toISOString());
+      try{ localStorage.setItem("bbe_rainhist_b64", arrayBufferToBase64(ev.target.result)); }
+      catch(err){ console.warn("Gagal menyimpan data historis ke localStorage:", err); }
+      parseRainHist();
+      renderHujan();
+    }catch(err){ alert("Gagal membaca file historis: "+err.message); }
+  };
+  reader.readAsArrayBuffer(f);
+});
+function parseRainHist(){
+  rainHistData = null;
+  if(!rainHistWB) return;
+  const ws = rainHistWB.Sheets["Curah Hujan"] || rainHistWB.Sheets[rainHistWB.SheetNames[0]];
+  if(!ws) return;
+  // cari baris header "Bulan" diikuti tahun-tahun (angka) di kolom sebelahnya
+  const maxR = ws["!ref"] ? XLSX.utils.decode_range(ws["!ref"]).e.r+1 : 70;
+  let headerRow=null;
+  for(let r=1;r<=maxR;r++){ if((val(ws,r,2)||"").toString().trim()==="Bulan"){ headerRow=r; break; } }
+  if(!headerRow) return;
+  const years=[]; for(let c=3;c<=12;c++){ const y=val(ws,headerRow,c); if(typeof y==="number") years.push({col:c, year:y}); else break; }
+  if(!years.length) return;
+  const BLN_SRC = ["Jan","Feb","Mar","Apr","Mei","Jun","Jul","Aug","Sep","Oct","Nop","Dec"];
+  const perTahun = {}; years.forEach(y=>perTahun[y.year]=new Array(12).fill(null));
+  for(let i=0;i<12;i++){
+    const r = headerRow+1+i;
+    const label = (val(ws,r,2)||"").toString().trim();
+    const bi = BLN_SRC.findIndex(b=>b.toLowerCase()===label.toLowerCase());
+    if(bi<0) continue;
+    years.forEach(y=>{ const v=val(ws,r,y.col); perTahun[y.year][bi] = (typeof v==="number") ? v : null; });
+  }
+  const tahunList = years.map(y=>y.year);
+  const rataBulan = new Array(12).fill(null).map((_,bi)=>{
+    const vals = tahunList.map(y=>perTahun[y][bi]).filter(v=>v!=null);
+    return vals.length ? vals.reduce((s,v)=>s+v,0)/vals.length : null;
+  });
+  rainHistData = {perTahun, tahunList, rataBulan, tahunMulai:tahunList[0], tahunAkhir:tahunList[tahunList.length-1]};
+}
+function renderHujanHist(){
+  const hasHist = !!rainHistData;
+  document.getElementById("hujanHistEmpty").style.display = hasHist ? "none" : "block";
+  document.getElementById("hujanHistBody").style.display = hasHist ? "block" : "none";
+  if(!hasHist) return;
+  const labels = BLN_S;
+  const colors = ["#1565C0","#2E8B3F","#F2A900","#8E24AA","#00897B","#D9534F","#5D4037","#C62828"];
+  const datasets = rainHistData.tahunList.map((y,i)=>({label:String(y), data:rainHistData.perTahun[y], backgroundColor:colors[i%colors.length]}));
+  if(chartHujanHist) chartHujanHist.destroy();
+  chartHujanHist = new Chart(document.getElementById("chartHujanHist"), {type:"bar",
+    data:{labels, datasets},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:"bottom"}}}});
+  let head = `<tr><th>Bulan</th>`+rainHistData.tahunList.map(y=>`<th>${y}</th>`).join("")+`<th>Rata-rata</th></tr>`;
+  let body = labels.map((bl,bi)=>`<tr><td style="text-align:left">${bl}</td>`+
+    rainHistData.tahunList.map(y=>`<td>${rainHistData.perTahun[y][bi]!=null?fmt1mm(rainHistData.perTahun[y][bi]):"-"}</td>`).join("")+
+    `<td><b>${rainHistData.rataBulan[bi]!=null?fmt1mm(rainHistData.rataBulan[bi]):"-"}</b></td></tr>`).join("");
+  const totRow = `<tr class="total"><td style="text-align:left">Total</td>`+
+    rainHistData.tahunList.map(y=>{ const vals=rainHistData.perTahun[y].filter(v=>v!=null); return `<td>${vals.length?fmt1mm(vals.reduce((s,v)=>s+v,0)):"-"}</td>`; }).join("")+
+    `<td>-</td></tr>`;
+  document.getElementById("tblHujanHist").innerHTML = `<thead>${head}</thead><tbody>${body}${totRow}</tbody>`;
+}
+window.addEventListener("load", ()=>{
+  const b64 = localStorage.getItem("bbe_rainhist_b64");
+  if(b64){
+    try{ rainHistWB = XLSX.read(base64ToArrayBuffer(b64), {type:"array", cellDates:true}); parseRainHist(); }
+    catch(err){ console.warn("Gagal memuat data historis tersimpan:", err); }
+  }
+});
 
 function tableHtml(tab, periode){
   const off = periode==="td"?0:(periode==="mtd"?5:10);
@@ -1041,6 +1296,13 @@ function renderSumber(){
   }
   html += `Tanggal laporan (dari Excel): <b>${DATA.tgl ? DATA.tgl.toLocaleDateString("id-ID") : "-"}</b><br>`;
   html += `Sheet yang terbaca: ${DATA.sheets.join(", ")}<br>`;
+  if(rainHistData){
+    const namaHist = localStorage.getItem("bbe_rainhist_name")||"-";
+    const waktuHist = localStorage.getItem("bbe_rainhist_time");
+    html += `Data historis curah hujan: <b>${namaHist}</b> (diunggah ${waktuHist?new Date(waktuHist).toLocaleString("id-ID"):"-"}, tahun ${rainHistData.tahunMulai}-${rainHistData.tahunAkhir})<br>`;
+  } else {
+    html += `Data historis curah hujan: <i>belum diunggah</i> (lihat halaman &ldquo;Curah Hujan&rdquo;)<br>`;
+  }
   if(DATA.warnings.length) html += `<br><span style="color:#B3261E">Peringatan:<br>- ${DATA.warnings.join("<br>- ")}</span>`;
   box.innerHTML = html;
 }
