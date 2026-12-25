@@ -113,7 +113,8 @@ footer.src{font-size:11px;color:var(--abu);padding:14px 22px;}
     <a data-page="divisi"><span class="ic">&#9636;</span> Produksi per Divisi</a>
     <a data-page="bulanan"><span class="ic">&#128197;</span> Produksi Bulanan</a>
     <a data-page="kkpa"><span class="ic">&#9673;</span> KKPA</a>
-    <a data-page="perdivisi"><span class="ic">&#9873;</span> Per Divisi Detail</a>
+    <a data-page="perdivisi"><span class="ic">&#9873;</span> Per Blok</a>
+    <a data-page="histprod"><span class="ic">&#128200;</span> Historis Produksi</a>
     <a data-page="panen"><span class="ic">&#9986;</span> Panen &amp; Rotasi</a>
     <a data-page="hujan"><span class="ic">&#9748;</span> Curah Hujan</a>
     <a data-page="tren"><span class="ic">&#9776;</span> Tren Harian</a>
@@ -199,9 +200,39 @@ footer.src{font-size:11px;color:var(--abu);padding:14px 22px;}
     <section class="page" id="page-perdivisi">
       <div id="emptyPerdivisi" class="empty"><b>Belum ada data</b>Unggah file Excel terlebih dulu.</div>
       <div id="perdivisiBody" style="display:none">
-        <div class="note">Excel sumber ini baru sampai level <b>Divisi</b> (BBE01-BBE04), belum ada kode blok/field, luas per blok, atau tahun tanam. Halaman ini jadi pengganti sementara untuk &ldquo;Per Blok&rdquo; sampai data itu tersedia.</div>
+        <div class="card" style="padding:14px 16px;margin-bottom:14px">
+          <h3 style="margin:0 0 4px">Data Historis &amp; Per Blok</h3>
+          <div style="font-size:12px;color:var(--abu);margin-bottom:10px">File terpisah &ldquo;Historis Produksi BBE/KKPA&rdquo; (per blok: YOP, luas, varietas, produksi bulanan 2021-2026) - diunggah manual, tidak ikut sinkron otomatis Drive. Dipakai di halaman ini dan &ldquo;Historis Produksi&rdquo;.</div>
+          <button class="btn" id="btnUploadHistProd" disabled title="Masuk sebagai Admin dahulu">&#8593; Update Data Historis Produksi</button>
+          <input type="file" id="fileInputHistProd" accept=".xlsx" style="display:none">
+          <span id="histProdInfo" style="font-size:12px;color:var(--abu);margin-left:10px"></span>
+        </div>
+        <div class="note" id="perdivisiNote">Excel sumber ini baru sampai level <b>Divisi</b> (BBE01-BBE04), belum ada kode blok/field, luas per blok, atau tahun tanam. Halaman ini jadi pengganti sementara untuk &ldquo;Per Blok&rdquo; sampai data itu tersedia - unggah file di atas untuk melihat data per blok asli.</div>
         <div class="grid kpi" style="margin-bottom:16px" id="kpiPerdivisi"></div>
-        <div class="card"><h3>Detail per Divisi (YTD)</h3><div class="tablewrap"><table id="tblPerdivisi"></table></div></div>
+        <div class="card" id="cardPerdivisiRingkas"><h3>Detail per Divisi (YTD)</h3><div class="tablewrap"><table id="tblPerdivisi"></table></div></div>
+        <div class="card" id="cardPerBlok" style="display:none;margin-top:14px">
+          <h3 style="margin:0 0 10px">Detail per Blok (YTD <span id="perBlokTahun"></span>)</h3>
+          <div style="margin-bottom:10px">
+            <label style="font-size:12px;color:var(--abu);margin-right:6px">Filter Divisi:</label>
+            <select id="selPerBlokDiv" style="font-size:12px;padding:4px 8px;border-radius:6px;border:1px solid var(--garis)">
+              <option value="">Semua Divisi</option>
+            </select>
+          </div>
+          <div class="tablewrap"><table id="tblPerBlok"></table></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="page" id="page-histprod">
+      <div id="emptyHistprod" class="empty"><b>Belum ada data</b>Unggah file &ldquo;Historis Produksi&rdquo; di halaman &ldquo;Per Blok&rdquo; terlebih dulu.</div>
+      <div id="histprodBody" style="display:none">
+        <div class="note">Perbandingan produksi BBE (Divisi 1-4) per bulan, tahun ke tahun, dari file &ldquo;Historis Produksi BBE/KKPA&rdquo;.</div>
+        <div class="grid kpi" style="margin-bottom:16px" id="kpiHistprod"></div>
+        <div class="card" style="margin-bottom:14px">
+          <h3>Produksi per Bulan - Perbandingan Tahun (Ton)</h3>
+          <div class="chartbox"><canvas id="chartHistprod"></canvas></div>
+        </div>
+        <div class="card"><h3>Tabel Produksi Bulanan per Tahun (Ton)</h3><div class="tablewrap"><table id="tblHistprod"></table></div></div>
       </div>
     </section>
 
@@ -273,11 +304,11 @@ footer.src{font-size:11px;color:var(--abu);padding:14px 22px;}
         - Mode upload manual berjalan sepenuhnya di browser Anda; file Excel yang diunggah manual tidak dikirim ke server mana pun. Mode sinkron otomatis mengirim file Excel ke Google Drive/Apps Script milik admin (bukan server pihak ketiga lain).<br>
         - Mode &ldquo;Admin&rdquo; di atas hanya kunci tampilan untuk demo, <b>bukan keamanan sesungguhnya</b> (kata sandinya bisa dilihat siapa saja yang membuka kode halaman ini). Begitu juga token sinkron otomatis di URL Apps Script - bukan keamanan sungguhan, hanya mencegah akses sembarangan.
         <br>- Data hasil upload manual tersimpan hanya di peramban (browser) itu saja. Jika dibuka di perangkat/peramban lain tanpa sinkron otomatis aktif, data harus diunggah ulang.<br>
-        - Tidak ada data blok/field (kode, luas, tahun tanam per blok) pada file sumber, sehingga halaman &ldquo;Per Divisi Detail&rdquo; dibuat sebagai pengganti sementara dengan granularitas Divisi (BBE01-BBE04), bukan per blok.<br>
-        - Excel sumber ini baru berisi data tahun berjalan (2026) saja, tidak ada sheet tahun-tahun sebelumnya, sehingga halaman &ldquo;Historis&rdquo; (perbandingan tahun ke tahun) belum bisa dibuat. Bisa ditambahkan nanti kalau file Daily Report tahun-tahun lalu sudah tersedia.<br>
+        - Tanpa file &ldquo;Historis Produksi&rdquo; diunggah, halaman &ldquo;Per Blok&rdquo; menampilkan granularitas Divisi (BBE01-BBE04) sebagai pengganti sementara, bukan per blok asli - unggah file itu untuk data per blok sesungguhnya.<br>
         - Halaman &ldquo;Produksi Bulanan&rdquo; dan &ldquo;Panen &amp; Rotasi&rdquo; adalah rancangan dan tampilan asli, dibuat terinspirasi dari konsep dashboard RPE milik estate lain, bukan salinan dari kode atau desainnya.<br>
         - Halaman &ldquo;Curah Hujan&rdquo; mengambil curah hujan, restan, pusingan, jumlah tenaga kerja &amp; output harian dari sheet <b>BBE</b> (per-divisi, per-hari) pada file Excel yang sama, ikut sinkron otomatis. Bagian perbandingan historis multi-tahun diambil dari file &ldquo;Historis Curah Hujan&rdquo; terpisah yang diunggah manual (jarang berubah), <b>tidak</b> ikut sinkron otomatis Drive.<br>
-        - Poin ke-5 Action Plan (&ldquo;Pastikan tidak ada loses&rdquo;) tidak punya data pendukung di Excel manapun, jadi hanya ditampilkan sebagai pengingat tertulis, bukan hasil hitungan.
+        - Poin ke-5 Action Plan (&ldquo;Pastikan tidak ada loses&rdquo;) tidak punya data pendukung di Excel manapun, jadi hanya ditampilkan sebagai pengingat tertulis, bukan hasil hitungan.<br>
+        - Halaman &ldquo;Per Blok&rdquo; dan &ldquo;Historis Produksi&rdquo; memakai file terpisah &ldquo;Historis Produksi BBE/KKPA&rdquo; (sheet <b>Historis Produksi</b>: data per blok Divisi 1-4 - YOP, luas, varietas, produksi bulanan 2021-2026), diunggah manual di halaman &ldquo;Per Blok&rdquo;, <b>tidak</b> ikut sinkron otomatis Drive. Data KKPA-PSA/KKPA-LMR di file itu belum dipakai di dashboard ini.
       </div>
     </section>
 
@@ -349,7 +380,7 @@ function updateLockUI(){
   document.getElementById("btnLock").textContent = isAdmin ? "\uD83D\uDD13 Admin (keluar)" : "\uD83D\uDD12 Admin";
   document.getElementById("btnUpload").disabled = !isAdmin;
   document.getElementById("btnUpload").title = isAdmin ? "" : "Masuk sebagai Admin dahulu";
-  ["btnUploadHist","btnUploadHist2"].forEach(id=>{
+  ["btnUploadHist","btnUploadHist2","btnUploadHistProd"].forEach(id=>{
     const b = document.getElementById(id); if(!b) return;
     b.disabled = !isAdmin; b.title = isAdmin ? "" : "Masuk sebagai Admin dahulu";
   });
@@ -798,6 +829,7 @@ function renderAll(){
 }
 function renderActivePage(){
   const active = document.querySelector("nav.side a.active").dataset.page;
+  if(active==="histprod"){ renderHistProd(); return; }
   if(!DATA || !DATA.tgl) return;
   if(active==="dashboard") renderDashboard();
   if(active==="divisi") renderDivisi();
@@ -960,6 +992,13 @@ function renderBulanan(){
 }
 
 function renderPerDivisi(){
+  if(histProdData){
+    renderPerBlok(DATA.tgl.getFullYear());
+  } else {
+    document.getElementById("cardPerdivisiRingkas").style.display = "block";
+    document.getElementById("perdivisiNote").style.display = "block";
+    document.getElementById("cardPerBlok").style.display = "none";
+  }
   const t1 = DATA.divisi[0], t3out = DATA.panen.output;
   if(!t1){ return; }
   const est = t1.rows.filter(r=>r.nama.toUpperCase()!=="TOTAL");
@@ -1154,6 +1193,194 @@ window.addEventListener("load", ()=>{
     catch(err){ console.warn("Gagal memuat data historis tersimpan:", err); }
   }
 });
+
+// ---------- Historis Produksi & Per Blok (file terpisah, diunggah manual) ----------
+// Sheet "Historis Produksi": per blok (B001, B002, ...) untuk Divisi 1-4 BBE, kolom info
+// (YOP, Luas, Jlh Pokok, SPH, Jenis Tanah, Varietas, Topography) lalu blok bulanan per tahun
+// (2021-2026): 12 bulan x [Yield,MT] + [Aktual Yield,Aktual MT,Budget Yield,Budget MT].
+// Layout kolom tetap (bukan by-nama-header, karena header sheet ini pakai merged cell
+// bertingkat) - kalau format sumbernya berubah total, fungsi ini perlu disesuaikan ulang.
+let histProdWB=null, histProdData=null; // {fields:[...], years:[...], totalByYear:{y:{monthly:[12],aktual,budget}}}
+const HISTPROD_SHEET = "Historis Produksi";
+const HISTPROD_FIRST_YEAR = 2021;
+const HISTPROD_BLOCK_START_COL = 18; // kolom pertama blok bulanan tahun 2021 (1-indexed, Yield Jan)
+const HISTPROD_COLS_PER_YEAR = 28;   // 12 bulan x2 + aktual(2) + budget(2)
+
+function parseHistProd(){
+  histProdData = null;
+  if(!histProdWB) return;
+  const ws = histProdWB.Sheets[HISTPROD_SHEET];
+  if(!ws) return;
+  const range = ws["!ref"] ? XLSX.utils.decode_range(ws["!ref"]) : null;
+  const maxR = range ? range.e.r+1 : 90;
+  const maxC = range ? range.e.c+1 : 190;
+  const nYears = Math.max(1, Math.floor((maxC - HISTPROD_BLOCK_START_COL)/HISTPROD_COLS_PER_YEAR));
+  const years = []; for(let i=0;i<nYears;i++) years.push(HISTPROD_FIRST_YEAR+i);
+
+  const fields = [];
+  let curDivisi = null;
+  for(let r=1;r<=maxR;r++){
+    const divCell = val(ws,r,2), fieldCell = val(ws,r,3);
+    if(typeof divCell==="number") curDivisi = divCell;
+    if(typeof divCell==="string" && /^total\s*bbe/i.test(divCell)) break; // stop sebelum data KKPA
+    if(typeof fieldCell!=="string" || !fieldCell.trim()) continue; // lewati baris "Total Div x" & baris kosong
+    if(curDivisi==null || curDivisi<1 || curDivisi>4) continue; // fokus Divisi 1-4 BBE saja
+    const byYear = {};
+    years.forEach((y,yi)=>{
+      const start = HISTPROD_BLOCK_START_COL + yi*HISTPROD_COLS_PER_YEAR;
+      const monthly = [];
+      for(let m=0;m<12;m++){ const v = val(ws, r, start + m*2 + 1); monthly.push(typeof v==="number"?v:null); }
+      const aktual = val(ws, r, start+25), budget = val(ws, r, start+27);
+      byYear[y] = { monthly, aktual: typeof aktual==="number"?aktual:null, budget: typeof budget==="number"?budget:null };
+    });
+    fields.push({
+      divisi: curDivisi, field: fieldCell.trim(),
+      yop: val(ws,r,4), luas: val(ws,r,5), jlhPokok: val(ws,r,6), sph: val(ws,r,7),
+      jenisTanah: val(ws,r,8), varietas: val(ws,r,9), topoType: val(ws,r,10),
+      byYear,
+    });
+  }
+  if(!fields.length) return;
+  const totalByYear = {};
+  years.forEach(y=>{
+    const monthly = new Array(12).fill(0);
+    let aktual = 0, budget = 0, adaAktual=false, adaBudget=false;
+    fields.forEach(f=>{
+      const by = f.byYear[y]; if(!by) return;
+      by.monthly.forEach((v,i)=>{ if(v!=null) monthly[i]+=v; });
+      if(by.aktual!=null){ aktual+=by.aktual; adaAktual=true; }
+      if(by.budget!=null){ budget+=by.budget; adaBudget=true; }
+    });
+    totalByYear[y] = { monthly, aktual: adaAktual?aktual:null, budget: adaBudget?budget:null };
+  });
+  histProdData = { fields, years, totalByYear };
+}
+
+document.getElementById("btnUploadHistProd").onclick = ()=> document.getElementById("fileInputHistProd").click();
+document.getElementById("fileInputHistProd").addEventListener("change", e=>{
+  const f = e.target.files[0]; if(!f) return;
+  const reader = new FileReader();
+  reader.onload = ev=>{
+    try{
+      histProdWB = XLSX.read(ev.target.result, {type:"array", cellDates:true});
+      localStorage.setItem("bbe_histprod_name", f.name);
+      localStorage.setItem("bbe_histprod_time", new Date().toISOString());
+      try{ localStorage.setItem("bbe_histprod_b64", arrayBufferToBase64(ev.target.result)); }
+      catch(err){ console.warn("Gagal menyimpan data historis produksi ke localStorage:", err); }
+      parseHistProd();
+      if(!histProdData){ alert("Sheet 'Historis Produksi' tidak ditemukan atau formatnya tidak dikenali."); return; }
+      updateHistProdInfo();
+      if(DATA && DATA.tgl) renderPerDivisi();
+      renderHistProd();
+    }catch(err){ alert("Gagal membaca file historis produksi: "+err.message); }
+  };
+  reader.readAsArrayBuffer(f);
+});
+function updateHistProdInfo(){
+  const el = document.getElementById("histProdInfo");
+  if(!histProdData){ el.textContent = "Belum ada data historis produksi diunggah."; return; }
+  const nama = localStorage.getItem("bbe_histprod_name")||"-";
+  const waktu = localStorage.getItem("bbe_histprod_time");
+  el.textContent = `${nama} (diunggah ${waktu?new Date(waktu).toLocaleString("id-ID"):"-"}, ${histProdData.fields.length} blok)`;
+}
+window.addEventListener("load", ()=>{
+  const b64 = localStorage.getItem("bbe_histprod_b64");
+  if(b64){
+    try{ histProdWB = XLSX.read(base64ToArrayBuffer(b64), {type:"array", cellDates:true}); parseHistProd(); updateHistProdInfo(); }
+    catch(err){ console.warn("Gagal memuat data historis produksi tersimpan:", err); }
+  } else updateHistProdInfo();
+});
+
+function monthsElapsed(tgl){ return tgl.getMonth()+ (tgl.getDate()>=1?1:0); } // jumlah bulan yg sudah berjalan s.d. tgl laporan (minimal 1)
+
+function renderPerBlok(tahunAktif){
+  document.getElementById("cardPerdivisiRingkas").style.display = "none";
+  document.getElementById("perdivisiNote").style.display = "none";
+  document.getElementById("cardPerBlok").style.display = "block";
+  document.getElementById("perBlokTahun").textContent = tahunAktif;
+  const nb = monthsElapsed(DATA.tgl);
+  const rows = histProdData.fields.map(f=>{
+    const by = f.byYear[tahunAktif] || {monthly:[], aktual:null, budget:null};
+    const actYtd = by.monthly.slice(0,nb).reduce((s,v)=>s+(v||0),0);
+    const bgt = by.budget;
+    const gap = bgt!=null ? actYtd-bgt : null;
+    const gapPct = bgt ? actYtd/bgt-1 : null;
+    return {...f, actYtd, bgt, gap, gapPct};
+  });
+  // isi dropdown filter divisi sekali saja
+  const sel = document.getElementById("selPerBlokDiv");
+  if(sel.options.length<=1){
+    const divs = [...new Set(histProdData.fields.map(f=>f.divisi))].sort((a,b)=>a-b);
+    divs.forEach(d=>{ const o=document.createElement("option"); o.value=d; o.textContent="Divisi "+d; sel.appendChild(o); });
+    sel.onchange = ()=> renderPerBlokTable(rowsCache, sel.value);
+  }
+  rowsCache = rows;
+  renderPerBlokTable(rows, sel.value);
+}
+let rowsCache = [];
+function renderPerBlokTable(rows, filterDiv){
+  const filtered = (filterDiv? rows.filter(r=>String(r.divisi)===String(filterDiv)) : rows)
+    .slice().sort((a,b)=>{
+      const ga=a.gapPct==null?1:a.gapPct, gb=b.gapPct==null?1:b.gapPct; return ga-gb;
+    });
+  let head = `<tr><th>Blok</th><th>Div</th><th>YOP</th><th>Luas (Ha)</th><th>Varietas</th><th>Jenis Tanah</th><th>Aktual YTD (Ton)</th><th>Budget (Ton)</th><th>GAP (Ton)</th><th>GAP (%)</th></tr>`;
+  let body = filtered.map(r=>`<tr><td style="text-align:left">${r.field}</td><td>${r.divisi}</td><td>${r.yop??"-"}</td><td>${r.luas!=null?fmt2(r.luas):"-"}</td>
+    <td style="text-align:left">${r.varietas||"-"}</td><td style="text-align:left">${r.jenisTanah||"-"}</td>
+    <td>${fmt0(r.actYtd)}</td><td>${r.bgt!=null?fmt0(r.bgt):"-"}</td>
+    <td style="color:${r.gap!=null&&r.gap<0?'var(--merah)':'inherit'}">${r.gap!=null?fmt0(r.gap):"-"}</td>
+    <td style="color:${r.gapPct!=null&&r.gapPct<0?'var(--merah)':'inherit'}">${r.gapPct!=null?pct1(r.gapPct):"-"}</td></tr>`).join("");
+  document.getElementById("tblPerBlok").innerHTML = `<thead>${head}</thead><tbody>${body}</tbody>`;
+}
+
+function renderHistProd(){
+  const ok = !!histProdData;
+  document.getElementById("emptyHistprod").style.display = ok ? "none" : "block";
+  document.getElementById("histprodBody").style.display = ok ? "block" : "none";
+  if(!ok) return;
+  const years = histProdData.years;
+  const tahunIni = (DATA && DATA.tgl) ? DATA.tgl.getFullYear() : years[years.length-1];
+  const bulanIdx = (DATA && DATA.tgl) ? DATA.tgl.getMonth() : 11;
+  const nb = (DATA && DATA.tgl) ? monthsElapsed(DATA.tgl) : 12;
+  const tIni = histProdData.totalByYear[tahunIni] || {monthly:[], aktual:null, budget:null};
+  const ytdIni = tIni.monthly.slice(0,nb).reduce((s,v)=>s+(v||0),0);
+  const tahunLalu = years.filter(y=>y<tahunIni);
+  const rataBulanLalu = tahunLalu.length
+    ? (()=>{ const vals = tahunLalu.map(y=>histProdData.totalByYear[y].monthly[bulanIdx]).filter(v=>v!=null);
+        return vals.length ? vals.reduce((s,v)=>s+v,0)/vals.length : null; })()
+    : null;
+  const bulanIniAda = !!tIni.monthly[bulanIdx];
+  const cards = [
+    {label:"Produksi Bulan Ini", val: bulanIniAda? fmt0(tIni.monthly[bulanIdx])+" Ton" : "Belum diisi", sub:"Bulan "+BLN_ID[bulanIdx]+" "+tahunIni+(bulanIniAda?"":" &middot; data di file Historis Produksi belum diperbarui")},
+    {label:"Produksi YTD "+tahunIni, val: fmt0(ytdIni)+" Ton", sub: tIni.budget!=null?("Budget FY "+fmt0(tIni.budget)+" Ton &middot; "+pct1(tIni.budget?ytdIni/tIni.budget:null)):"Budget FY tidak tersedia"},
+    {label:"Rata-rata Historis Bulan Ini", val: rataBulanLalu!=null?fmt0(rataBulanLalu)+" Ton":"-", sub: tahunLalu.length?("Rata-rata "+tahunLalu[0]+"-"+tahunLalu[tahunLalu.length-1]):"-"},
+  ];
+  document.getElementById("kpiHistprod").innerHTML = cards.map(c=>`<div class="card kpi"><div class="label">${c.label}</div><div class="val">${c.val}</div><div class="sub">${c.sub}</div></div>`).join("");
+
+  const colors = ["#1565C0","#2E8B3F","#F2A900","#8E24AA","#00897B","#D9534F","#5D4037","#C62828"];
+  const datasets = years.map((y,i)=>({label:String(y), data:histProdData.totalByYear[y].monthly.map((v,bi)=> (y===tahunIni && bi>bulanIdx) ? null : v), backgroundColor:colors[i%colors.length]}));
+  if(chartHistprod) chartHistprod.destroy();
+  chartHistprod = new Chart(document.getElementById("chartHistprod"), {type:"bar",
+    data:{labels:BLN_S, datasets},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:"bottom"}}}});
+
+  // bulan setelah bulan laporan di tahun berjalan pasti belum ada data asli -
+  // walau sel Excel-nya berisi formula yg hasilnya 0, bukan kosong
+  const belumTerjadi = (y,bi)=> (y===tahunIni && bi>bulanIdx);
+  let head = `<tr><th>Bulan</th>`+years.map(y=>`<th>${y}</th>`).join("")+`<th>Rata-rata</th></tr>`;
+  let body = BLN_S.map((bl,bi)=>{
+    const vals = years.map(y=> belumTerjadi(y,bi) ? null : histProdData.totalByYear[y].monthly[bi]);
+    const avail = vals.filter(v=>v!=null);
+    const rata = avail.length? avail.reduce((s,v)=>s+v,0)/avail.length : null;
+    return `<tr><td style="text-align:left">${bl}</td>`+vals.map(v=>`<td>${v!=null?fmt0(v):"-"}</td>`).join("")+`<td><b>${rata!=null?fmt0(rata):"-"}</b></td></tr>`;
+  }).join("");
+  const totRow = `<tr class="total"><td style="text-align:left">Total</td>`+years.map(y=>{
+    const t = histProdData.totalByYear[y];
+    const sum = t.monthly.filter((v,bi)=>v!=null && !belumTerjadi(y,bi)).reduce((s,v)=>s+v,0);
+    return `<td>${fmt0(sum)}</td>`;
+  }).join("")+`<td>-</td></tr>`;
+  document.getElementById("tblHistprod").innerHTML = `<thead>${head}</thead><tbody>${body}${totRow}</tbody>`;
+}
+let chartHistprod=null;
 
 function tableHtml(tab, periode){
   const off = periode==="td"?0:(periode==="mtd"?5:10);
